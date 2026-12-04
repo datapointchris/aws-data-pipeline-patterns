@@ -1,0 +1,126 @@
+{
+  "Comment": "One vendor load, end to end. The execution's name is the run_id that every child execution, job and event carries. TimeoutSeconds must cover infra's drop_wait_hours plus every table's load. A run that hits it ends TIMED_OUT, and the EventBridge rule emails it.",
+  "QueryLanguage": "JSONata",
+  "TimeoutSeconds": 86400,
+  "StartAt": "RecordRunStart",
+  "States": {
+    "RecordRunStart": {
+      "Comment": "Settle run_id, load_date, log_level and the table list once. Every later state reads them from $run.",
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Arguments": {
+        "FunctionName": "${record_run_start_arn}",
+        "Payload": "{% $merge([$states.input, {'run_id': $states.context.Execution.Name}]) %}"
+      },
+      "Assign": {
+        "run": "{% $states.result.Payload %}"
+      },
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Next": "Ingest"
+    },
+    "Ingest": {
+      "Comment": "Wait for the drop, write the run's manifest and check every file's header. The child execution takes the run_id as its name.",
+      "Type": "Task",
+      "Resource": "arn:aws:states:::states:startExecution.sync:2",
+      "Arguments": {
+        "StateMachineArn": "${ingest_state_machine_arn}",
+        "Name": "{% $run.run_id %}",
+        "Input": {
+          "run_id": "{% $run.run_id %}",
+          "load_date": "{% $run.load_date %}",
+          "log_level": "{% $run.log_level %}",
+          "tables": "{% $run.tables %}",
+          "AWS_STEP_FUNCTIONS_STARTED_BY_EXECUTION_ID": "{% $states.context.Execution.Id %}"
+        }
+      },
+      "Assign": {
+        "manifest_key": "{% $states.result.Output.manifest_key %}"
+      },
+      "Next": "LoadTables"
+    },
+    "LoadTables": {
+      "Comment": "Load each table in its own child execution, named <run_id>-<table>.",
+      "Type": "Map",
+      "Items": "{% $run.tables %}",
+      "MaxConcurrency": "{% ${max_concurrent_tables} %}",
+      "ItemProcessor": {
+        "ProcessorConfig": {
+          "Mode": "INLINE"
+        },
+        "StartAt": "LoadTable",
+        "States": {
+          "LoadTable": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::states:startExecution.sync:2",
+            "Arguments": {
+              "StateMachineArn": "${load_table_state_machine_arn}",
+              "Name": "{% $run.run_id & '-' & $states.input %}",
+              "Input": {
+                "run_id": "{% $run.run_id %}",
+                "load_date": "{% $run.load_date %}",
+                "log_level": "{% $run.log_level %}",
+                "table": "{% $states.input %}",
+                "manifest_key": "{% $manifest_key %}",
+                "AWS_STEP_FUNCTIONS_STARTED_BY_EXECUTION_ID": "{% $states.context.Execution.Id %}"
+              }
+            },
+            "Output": "{% $states.result.Output %}",
+            "End": true
+          }
+        }
+      },
+      "Next": "CheckRun"
+    },
+    "CheckRun": {
+      "Comment": "Fail the run if any table's load_date partition holds no Parquet.",
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Arguments": {
+        "FunctionName": "${check_run_arn}",
+        "Payload": "{% $run %}"
+      },
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Next": "NotifyRunResult"
+    },
+    "NotifyRunResult": {
+      "Comment": "Email the successful run's summary. A failed run never reaches this state, so the EventBridge rule emails those.",
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Arguments": {
+        "FunctionName": "${notify_run_result_arn}",
+        "Payload": {
+          "run_id": "{% $run.run_id %}",
+          "log_level": "{% $run.log_level %}",
+          "execution_arn": "{% $states.context.Execution.Id %}",
+          "started_ts": "{% $states.context.Execution.StartTime %}"
+        }
+      },
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "End": true
+    }
+  }
+}

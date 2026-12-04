@@ -1,0 +1,67 @@
+{
+  "Comment": "Load one table's files from the run's manifest into its load_date partition, then check that partition. The main state machine's Map starts one execution per table, and the execution's input carries run_id, load_date, log_level, table and manifest_key.",
+  "QueryLanguage": "JSONata",
+  "StartAt": "LoadGzCsvTable",
+  "States": {
+    "LoadGzCsvTable": {
+      "Comment": "The Polars load in containers/load_gz_csv_table, as one Fargate task. The values that change every run go in as environment overrides.",
+      "Type": "Task",
+      "Resource": "arn:aws:states:::ecs:runTask.sync",
+      "Arguments": {
+        "Cluster": "${cluster_arn}",
+        "TaskDefinition": "${task_definition_arn}",
+        "LaunchType": "FARGATE",
+        "NetworkConfiguration": {
+          "AwsvpcConfiguration": {
+            "Subnets": "{% $split('${subnet_ids}', ',') %}",
+            "SecurityGroups": "{% $split('${security_group_ids}', ',') %}",
+            "AssignPublicIp": "DISABLED"
+          }
+        },
+        "Overrides": {
+          "ContainerOverrides": [
+            {
+              "Name": "load-gz-csv-table",
+              "Environment": [
+                { "Name": "RUN_ID", "Value": "{% $states.input.run_id %}" },
+                { "Name": "LOG_LEVEL", "Value": "{% $states.input.log_level %}" },
+                { "Name": "TABLE", "Value": "{% $states.input.table %}" },
+                { "Name": "LOAD_DATE", "Value": "{% $states.input.load_date %}" },
+                { "Name": "MANIFEST_KEY", "Value": "{% $states.input.manifest_key %}" }
+              ]
+            }
+          ]
+        }
+      },
+      "Output": "{% $states.input %}",
+      "Next": "CheckLoadedPartition"
+    },
+    "CheckLoadedPartition": {
+      "Comment": "A Glue Spark job that checks the partition against the catalog and fails if it holds no rows.",
+      "Type": "Task",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Arguments": {
+        "JobName": "${check_loaded_partition_job_name}",
+        "Arguments": {
+          "--table": "{% $states.input.table %}",
+          "--load_date": "{% $states.input.load_date %}",
+          "--run_id": "{% $states.input.run_id %}",
+          "--log_level": "{% $states.input.log_level %}"
+        }
+      },
+      "Retry": [
+        {
+          "ErrorEquals": ["Glue.ConcurrentRunsExceededException"],
+          "IntervalSeconds": 60,
+          "MaxAttempts": 10,
+          "BackoffRate": 1.5
+        }
+      ],
+      "Output": {
+        "table": "{% $states.input.table %}",
+        "check_job_run_state": "{% $states.result.JobRunState %}"
+      },
+      "End": true
+    }
+  }
+}

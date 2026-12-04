@@ -13,7 +13,7 @@ permissions:
 # uv runs on this Python rather than whatever the runner happens to
 # have. It is the highest requires-python floor among the components.
 env:
-  UV_PYTHON: "3.13"
+  UV_PYTHON: "3.11"
 
 jobs:
 

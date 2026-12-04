@@ -1,0 +1,50 @@
+version: '3'
+
+tasks:
+  default:
+    desc: List the tasks
+    silent: true
+    cmds:
+      - task --list
+
+  setup:
+    desc: Install the dev tools into .venv
+    cmds:
+      - uv sync --all-extras --dev
+
+  test:
+    desc: Run the Python suite
+    cmds:
+      - uv run pytest
+
+  lint:
+    desc: Run ruff, the format check, the type check and terraform validate, writing no file
+    cmds:
+      - uv run ruff check .
+      - uv run ruff format --check .
+      - task: typecheck
+      - terraform -chdir=infra fmt -check -recursive
+      - terraform -chdir=infra init -backend=false -input=false
+      - terraform -chdir=infra validate
+
+  format:
+    desc: Apply ruff's formatting and autofixes, and terraform fmt
+    cmds:
+      - uv run ruff format .
+      - uv run ruff check --fix .
+      - terraform -chdir=infra fmt -recursive
+
+  typecheck:
+    desc: Type-check the Python with mypy
+    cmds:
+      - uv run mypy .
+
+  build-wait-for-drop-marker-bundle:
+    desc: Build the durable Lambda's bundle into infra/.build, which terraform plan zips
+    cmds:
+      - ./lambdas/build_wait_for_drop_marker_bundle.sh
+
+  build-load-image:
+    desc: Build the load-gz-csv-table image from the repository root
+    cmds:
+      - docker build -f containers/load_gz_csv_table/Dockerfile -t load-gz-csv-table:{{.IMAGE_TAG | default "local"}} .
