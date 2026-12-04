@@ -1,0 +1,5 @@
+# The load image copies only its own directory and pipeline_event_logger.py. This keeps the rest of
+# the repository out of the build context.
+*
+!containers/load_gz_csv_table/
+!pipeline_event_logger.py

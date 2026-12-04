@@ -1,0 +1,139 @@
+[project]
+name = "aws-data-pipeline-patterns"
+version = "0.1.0"
+description = "Observable AWS data pipelines: a pipeline event logger, Terraform-owned Glue tables, and a worked Step Functions pipeline."
+# Glue 5.0 runs Python 3.11, so a higher floor would let code in that cannot run there. The Glue
+# Python shell job runs 3.9, and ruff holds its two files to 3.9 below.
+requires-python = ">=3.11"
+
+# Nothing at runtime. Each Lambda, Glue job and the container declares or bundles its own.
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "aws-durable-execution-sdk-python==3.1.0",
+    "boto3==1.44.18",
+    "polars==2.2.0",
+    "pytest>=8.0",
+    "mypy>=1.10.0",
+    "ruff==0.17.1",
+]
+
+[tool.ruff]
+line-length = 140
+extend-exclude = ["*.md"]
+# The Glue Python shell job runs Python 3.9, and so does the logger it imports.
+per-file-target-version = { "pipeline_event_logger.py" = "py39", "glue_jobs/check_drop_headers.py" = "py39" }
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "F",    # pyflakes
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "SIM",  # flake8-simplify
+    "I",    # isort
+    "ICN",  # flake8-import-conventions
+    # flake8-bandit by rule, never as the family. Most of what the family
+    # reports is a subprocess call made on purpose, and silencing that takes an
+    # ignore list that grows with every project.
+    "S102",  # exec
+    "S113",  # an HTTP request with no timeout, which can hang forever
+    "S301",  # pickle, which runs code from the bytes it loads
+    "S307",  # eval
+    "S324",  # md5 or sha1 used for security
+    "S501",  # TLS certificate verification turned off
+]
+ignore = [
+    "SIM108",  # ternary operator — often less readable
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["pipeline_event_logger", "dataframe_catalog_check", "load_gz_csv_table", "wait_for_drop_marker"]
+force-single-line = true
+
+[tool.ruff.lint.flake8-import-conventions]
+banned-from = ["datetime", "pyspark.sql.functions", "pyspark.sql.types"]
+
+[tool.ruff.lint.flake8-import-conventions.extend-aliases]
+datetime = "dt"
+dataclasses = "dc"
+sqlalchemy = "sa"
+"pyspark.sql.functions" = "sf"
+"pyspark.sql.types" = "st"
+
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]
+
+[tool.ruff.format]
+quote-style = "single"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
+docstring-code-format = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "lambdas", "containers/load_gz_csv_table"]
+verbosity_assertions = 2
+minversion = "8.0"
+
+[tool.mypy]
+# The durable Lambda's bundle holds a copy of the logger and the handler.
+exclude = ['^infra/\.build/']
+pretty = true
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_return_any = false
+
+[tool.pyright]
+typeCheckingMode = "standard"
+analyzeUnannotatedFunctions = true
+
+
+[tool.codespell]
+check-filenames = true
+check-hidden = true
+builtin = "clear,rare"
+uri-ignore-words-list = "*"
+
+[tool.forge]
+# Keys the shared toolchain standard owns, written by its generator.
+# Dropping one from the template removes it here on the next sync; a key absent
+# from this list belongs to the project and is never touched. Do not hand-edit.
+managed = [
+    ["ruff", "line-length"],
+    ["ruff", "extend-exclude"],
+    ["ruff", "format", "quote-style"],
+    ["ruff", "format", "indent-style"],
+    ["ruff", "format", "skip-magic-trailing-comma"],
+    ["ruff", "format", "line-ending"],
+    ["ruff", "format", "docstring-code-format"],
+    ["ruff", "lint", "select"],
+    ["ruff", "lint", "ignore"],
+    ["ruff", "lint", "isort", "force-single-line"],
+    ["ruff", "lint", "flake8-import-conventions", "banned-from"],
+    ["ruff", "lint", "flake8-import-conventions", "extend-aliases", "datetime"],
+    ["ruff", "lint", "flake8-import-conventions", "extend-aliases", "dataclasses"],
+    ["ruff", "lint", "flake8-import-conventions", "extend-aliases", "sqlalchemy"],
+    ["ruff", "lint", "flake8-import-conventions", "extend-aliases", "pyspark.sql.functions"],
+    ["ruff", "lint", "flake8-import-conventions", "extend-aliases", "pyspark.sql.types"],
+    ["ruff", "lint", "per-file-ignores", "__init__.py"],
+    ["mypy", "pretty"],
+    ["mypy", "ignore_missing_imports"],
+    ["mypy", "check_untyped_defs"],
+    ["mypy", "warn_return_any"],
+    ["pyright", "typeCheckingMode"],
+    ["pyright", "analyzeUnannotatedFunctions"],
+    ["codespell", "check-filenames"],
+    ["codespell", "check-hidden"],
+    ["codespell", "builtin"],
+    ["codespell", "uri-ignore-words-list"],
+    ["pytest", "ini_options", "verbosity_assertions"],
+    ["pytest", "ini_options", "minversion"],
+    ["pytest", "ini_options", "testpaths"],
+]
+# Dependencies held at the version the pre-commit hook runs, in every group
+# and extra that names them, so a local run and CI cannot disagree.
+pinned = ["ruff"]

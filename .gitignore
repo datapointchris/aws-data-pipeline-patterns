@@ -1,0 +1,21 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+# Every environment's values stay out of the repository. The example is the one tracked.
+*.tfvars
+!*.tfvars.example
+
+# Built by lambdas/build_wait_for_drop_marker_bundle.sh and by Terraform's archive_file.
+infra/.build/
+.coverage
+coverage.xml
+dist/
+*.egg-info/
