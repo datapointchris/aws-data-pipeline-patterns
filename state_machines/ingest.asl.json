@@ -1,0 +1,72 @@
+{
+  "Comment": "Wait for the vendor's drop, list its files into the run's manifest, and check every file's header against the catalog. The main state machine starts it, and the execution's input carries run_id, load_date, log_level and tables.",
+  "QueryLanguage": "JSONata",
+  "StartAt": "WaitForDropMarker",
+  "States": {
+    "WaitForDropMarker": {
+      "Comment": "A durable Lambda that checks for the drop marker for hours. A synchronous invoke must finish in 15 minutes, so this invokes the live alias asynchronously and waits for the task token to come back.",
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Arguments": {
+        "FunctionName": "${wait_for_drop_marker_alias_arn}",
+        "InvocationType": "Event",
+        "Payload": {
+          "task_token": "{% $states.context.Task.Token %}",
+          "run_id": "{% $states.context.Execution.Input.run_id %}",
+          "load_date": "{% $states.context.Execution.Input.load_date %}",
+          "log_level": "{% $states.context.Execution.Input.log_level %}"
+        }
+      },
+      "TimeoutSeconds": "{% ${drop_wait_timeout_seconds} %}",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Next": "ListDropFiles"
+    },
+    "ListDropFiles": {
+      "Comment": "Write every .csv.gz key per table to s3://<lake>/pipeline_manifests/<run_id>.json. Only the manifest's key moves through the state machines, because a state's payload is capped at 256 KB.",
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Arguments": {
+        "FunctionName": "${list_drop_files_arn}",
+        "Payload": "{% $states.context.Execution.Input %}"
+      },
+      "Assign": {
+        "manifest_key": "{% $states.result.Payload.manifest_key %}"
+      },
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Next": "CheckDropHeaders"
+    },
+    "CheckDropHeaders": {
+      "Comment": "A Glue Python shell job that reads each file's first bytes and compares its header with the table's columns in the catalog.",
+      "Type": "Task",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Arguments": {
+        "JobName": "${check_drop_headers_job_name}",
+        "Arguments": {
+          "--manifest_key": "{% $manifest_key %}",
+          "--run_id": "{% $states.context.Execution.Input.run_id %}",
+          "--log_level": "{% $states.context.Execution.Input.log_level %}"
+        }
+      },
+      "Output": {
+        "manifest_key": "{% $manifest_key %}"
+      },
+      "End": true
+    }
+  }
+}

@@ -1,0 +1,53 @@
+"""The main state machine's check once every table has loaded: each table's partition for the run holds Parquet.
+
+Each table's own load already checked its partition. This step is the run-level gate. It catches a
+table that never ran, such as one missing from the fan-out, which no per-table check can see.
+"""
+
+import os
+
+import boto3
+
+from pipeline_event_logger import PipelineEventLogger
+
+
+def partition_parquet_objects(s3, glue, database: str, table: str, load_date: str) -> list:
+    location = glue.get_table(DatabaseName=database, Name=table)['Table']['StorageDescriptor']['Location']
+    bucket, _, table_prefix = location[len('s3://') :].partition('/')
+    partition_prefix = f'{table_prefix.rstrip("/")}/load_date={load_date}/'
+    objects: list[dict] = []
+    for page in s3.get_paginator('list_objects_v2').paginate(Bucket=bucket, Prefix=partition_prefix):
+        objects.extend(item for item in page.get('Contents', []) if item['Key'].endswith('.parquet'))
+    return objects
+
+
+def handler(event: dict, context: object) -> dict:
+    """Fail unless every table in the run has Parquet in its load_date partition.
+
+    Args:
+        event: run_id, load_date, log_level and tables, from the main state machine.
+        context: Unused Lambda context.
+    """
+    s3 = boto3.client('s3')
+    glue = boto3.client('glue')
+    pipeline_logger = PipelineEventLogger(
+        s3, os.environ.get('PIPELINE_EVENTS_BUCKET'), event.get('run_id'), 'check-run', event.get('log_level')
+    )
+    try:
+        return check_run(s3, glue, pipeline_logger, event)
+    except Exception:
+        pipeline_logger.exception('run check failed')
+        raise
+
+
+def check_run(s3, glue, pipeline_logger: PipelineEventLogger, event: dict) -> dict:
+    tables_without_parquet = []
+    for table in event['tables']:
+        objects = partition_parquet_objects(s3, glue, os.environ['GLUE_DATABASE'], table, event['load_date'])
+        pipeline_logger.info('table partition checked', table=table, files=len(objects), bytes=sum(item['Size'] for item in objects))
+        if not objects:
+            tables_without_parquet.append(table)
+
+    if tables_without_parquet:
+        raise ValueError(f'No Parquet in load_date={event["load_date"]} for: {", ".join(tables_without_parquet)}')
+    return {'tables_checked': len(event['tables'])}
