@@ -6,9 +6,10 @@ and nothing is billed.
 
 Step Functions cannot wait on it with a plain synchronous invoke. A synchronous invoke must finish
 within 15 minutes, and this wait can run for hours. So the ingest state machine invokes the live
-alias with InvocationType Event and a task token. Every path through this function ends by
-returning that token, with SendTaskSuccess or SendTaskFailure. A path that returned no token would
-leave the state machine waiting until its TimeoutSeconds.
+alias with InvocationType Event and a task token. The function returns that token, with
+SendTaskSuccess or SendTaskFailure, when the marker is found, when the hours run out, and when the
+wait raises. A failure before the wait starts, such as a missing LANDING_BUCKET or load_date, or in
+either token step returns no token. The state machine then waits until its TimeoutSeconds.
 
 A durable handler runs again from its first line each time the execution resumes. Every log call
 and every AWS call therefore sits inside a step, so each runs once rather than once per resume.

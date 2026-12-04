@@ -101,8 +101,9 @@ When a bucket is given, it also writes one JSON object to
 The module runs on Python 3.9, because the Glue Python shell job imports it. Ruff holds it to 3.9
 through `per-file-target-version` in `pyproject.toml`.
 
-Every line on stdout starts with its `run_id`, so one CloudWatch Logs Insights query over every log
-group finds a run:
+Each line the logger writes opens with its level, then `run_id=<id>`, as in the sample above. So one
+CloudWatch Logs Insights query over every log group finds a run's lines. A traceback from
+`exception` follows on lines of its own, and those carry no `run_id`.
 
 ```text
 fields @timestamp, @log, @message
@@ -190,12 +191,17 @@ wait_for_drop_marker.handler
   wait_for_condition(check_for_drop_marker, next_check)    # suspends between checks
   marker found    -> SendTaskSuccess(task_token)
   hours used up   -> SendTaskFailure(task_token, DropMarkerMissing)
-  anything raises -> SendTaskFailure(task_token, <error type>)
+  the wait raises -> SendTaskFailure(task_token, <error type>)
 ```
 
 - **A synchronous invoke must finish within 15 minutes.** So the state invokes asynchronously and
-  waits for the token. Every path through the handler returns the token. A path that did not would
-  leave the state waiting until its timeout.
+  waits for the token. The three paths above return it. These failures return no token:
+  - creating a client or the logger, or reading `LANDING_BUCKET` or `load_date`, all before the
+    wait starts
+  - either token step, such as a missing `task_token` or a failed `SendTaskSuccess` or
+    `SendTaskFailure` call
+
+  Each one leaves the state waiting until its `TimeoutSeconds`.
 - **A durable function is invoked by a qualified ARN**, here the `live` alias. By its bare ARN, it
   is refused.
 - **The handler runs from its first line each time it resumes.** Every log call and AWS call sits

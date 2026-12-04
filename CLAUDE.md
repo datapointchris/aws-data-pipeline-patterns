@@ -37,8 +37,9 @@ The README section named beside each one argues it.
   "`PipelineEventLogger` writes each line to stdout and to an Athena table".
 - Every vendor column stays a string. See "The ECS load streams each file through Polars on one
   Fargate task per table".
-- Every path through `wait_for_drop_marker.handler` returns the task token. See "The durable Lambda
-  waits for hours behind a task token".
+- `wait_for_drop_marker.handler` returns the task token when the marker is found, when the hours
+  run out, and when the wait raises. A failure before the wait or in a token step returns none. See
+  "The durable Lambda waits for hours behind a task token".
 
 ## Python versions
 
