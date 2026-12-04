@@ -1,0 +1,426 @@
+# forge-toolchain: 62
+fail_fast: true
+default_stages: [pre-commit]
+repos:
+
+# generated:conventional-commits - Conventional commits
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.3.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+        args: [--strict]
+
+# generated:ci-skip-marker - Refuse a commit message that would skip CI
+  - repo: local
+    hooks:
+      - id: no-ci-skip-marker
+        name: Refuse a commit message that would skip CI
+        # A head commit whose message holds a skip marker starts no push or
+        # pull_request run, and nothing reports a run that never started. A
+        # message that only quotes the marker while describing it skips the run
+        # all the same, and so does a merge commit taking a pull request's
+        # description as its message.
+        #
+        # These are the documented spellings, and no others:
+        #   GitHub, "Skipping workflow runs": [skip ci], [ci skip], [no ci],
+        #   [skip actions] and [actions skip] anywhere in the message, or a
+        #   skip-checks:true or skip-checks: true trailer.
+        #   Bitbucket Pipelines, "Pipeline start conditions": [skip ci] and
+        #   [ci skip]. Its knowledge base says any other variant runs the build.
+        # Neither documents whether case matters, so every case is refused. A
+        # wrong refusal costs a reword, and a missed marker costs the run.
+        #
+        # The trailer is matched only as a line of its own, because only a
+        # trailer skips the run. The same words inside a sentence do not.
+        #
+        # $HOME is not usable here and no script is either: this has to run on
+        # any clone, so the whole check is inline. pre-commit execs entry without
+        # a shell, hence `bash -c … --`, after which $1 is the message file.
+        # Comments are stripped first, because git discards them.
+        entry: bash -c 'grep -vE "^#" "$1" | grep -qiE -e "\[(skip ci|ci skip|no ci|skip actions|actions skip)\]" -e "^[[:space:]]*skip-checks:[ ]?true[[:space:]]*$" && { echo "This message holds a CI skip marker, so no CI run would start for this commit."; echo "Reword it to describe the marker rather than quote it."; exit 1; }; exit 0' --
+        language: system
+        stages: [commit-msg]
+
+# generated:file-checks - File format and basic checks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      # --unsafe parses instead of safe_load'ing. Every mkdocs-material repo
+      # carries `!!python/name:material.extensions.emoji.twemoji`, which
+      # safe_load can never construct, so without --unsafe this hook fails every
+      # such repo. Excluding mkdocs.yml instead would check strictly less.
+      - id: check-yaml
+        args: [--unsafe]
+      - id: check-toml
+      # tsconfig.json is JSONC — TypeScript documents comments in it, and the
+      # generated one ships with them, so a strict JSON parser is the wrong
+      # tool rather than the file being wrong. check-json5 below still parses
+      # it, so nothing is unchecked.
+      - id: check-json
+        exclude: '(^|/)tsconfig(\..*)?\.json$'
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      - id: check-added-large-files
+        args: ['--maxkb=1000']
+      - id: check-merge-conflict
+      - id: mixed-line-ending
+        args: ['--fix=lf']
+      - id: check-case-conflict
+      - id: detect-private-key
+
+  - repo: https://gitlab.com/bmares/check-json5
+    rev: v1.0.0
+    hooks:
+      - id: check-json5
+
+# generated:youtube-door - Refuse a request to YouTube that goes around ypl's paced door
+  - repo: local
+    hooks:
+      - id: youtube-door
+        name: Refuse a request to YouTube outside ypl
+        # YouTube judges the home address by every request it sends, so one
+        # unpaced loop can get every read refused for hours. ypl sends each
+        # request one at a time from one place, whichever program asked. A repo
+        # other than ypl reaches YouTube through ypl's API, or runs yt-dlp as
+        # `ypl ytdlp -- <args>`. ypl's registry entry sets youtube_door, and ypl
+        # alone goes without this hook.
+        #
+        # It refuses the shape of a call rather than a mention, because prose
+        # about ypl's yt-dlp is ordinary in a repo that reads through ypl. A
+        # line is refused for any of these shapes:
+        #   a package or binary name quoted whole, or opened by a quote and
+        #   ended by a version specifier or by a space and an argument: an
+        #   argv, an import string, a dependency spec, a command line;
+        #   an import, from, use or extern crate line naming the module, or
+        #   python -m naming it;
+        #   yt-dlp or youtube-dl at a shell command's position, given an
+        #   argument, alone or behind assignments and wrappers such as
+        #   timeout, nice, sudo, env or xargs with their own flags;
+        #   the URL of one of YouTube's API hosts;
+        #   a YouTube client library: Google's Go package, the "youtube", "v3"
+        #   pair Google's Python build takes, google.youtube( in JavaScript, or
+        #   the kkdai/youtube Go module.
+        # An argument is a flag, a variable, a quote or a URL, so a message such
+        # as "yt-dlp failed" passes. Only a wrapper may stand before yt-dlp, so
+        # prose such as "the old yt-dlp --write-subs path" passes. A watch URL
+        # is data, so it passes. A whole-line comment passes, because a comment
+        # sends nothing.
+        #
+        # executable reaches the extensionless uv scripts, which identify tags
+        # with no language. json reaches package.json, which carries no tag of
+        # its own.
+        #
+        # $HOME is not usable here and no script is either: this has to run on
+        # any clone, so the whole check is inline. pre-commit execs entry without
+        # a shell, hence `bash -c … --`, after which "$@" is the files. A grep
+        # error exits 2, so a broken pattern fails the hook rather than passing
+        # every file.
+        entry: bash -c 'q="[\"'\''\`]"; a="([-{%\"'\''\`\\]|[$]|https?:)"; n="yt[-_]dlp|youtube[-_]dl|youtube[-_]transcript[-_]api|pytube"; v="[[:alnum:]_]+=[^[:space:]]*"; w="(${v}|(exec|then|do|else|if|elif|while|until|command|nohup|xargs|sudo|doas|env|uvx|timeout|nice|ionice|stdbuf|setsid|time|(uv|pipx|uv[[:space:]]+tool)[[:space:]]+run)([[:space:]]+(-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?|[0-9][^[:space:]]*|${v}))*)[[:space:]]+"; hits=$(grep -nHIE -e "\"(${n})\"|'\''(${n})'\''|\`(${n})\`" -e "${q}(${n})([[:space:]]*[<>=!~;[]|[[:space:]]+${a})" -e "^[[:space:]]*(import|from|use|extern crate)[[:space:]]+(${n})([^-_[:alnum:]]|$)" -e "(^|[[:space:]])-m[[:space:]]+(yt_dlp|youtube_dl)([^-_[:alnum:]]|$)" -e "(^|[;|&\`]|[$][(])[[:space:]]*(${w})*(yt-dlp|youtube-dl)[[:space:]]+${a}" -e "googleapis[.]com/youtube|youtubei/v1|youtube[.]com/api/timedtext|youtube[.]com/feeds/videos[.]xml|google[.]golang[.]org/api/youtube|github[.]com/kkdai/youtube|google[.]youtube[(]|${q}youtube${q}[[:space:]]*,[[:space:]]*${q}v[0-9]" -- "$@"); [ $? -gt 1 ] && exit 2; hits=$(printf "%s\n" "$hits" | grep -vE "^[^:]*:[0-9]+:[[:space:]]*(#|//|-- |/?[*])"); [ -z "$hits" ] && exit 0; printf "%s\n" "$hits"; echo "These lines send a request to YouTube around ypl, which paces every request to it from one place."; echo "Run yt-dlp as ypl ytdlp -- <args>, and read a video, its transcript or its audio through the ypl API."; exit 1' --
+        language: system
+        types: [text]
+        types_or: [go, python, shell, javascript, jsx, ts, tsx, rust, lua, pyproject, go-mod, json, executable]
+
+# generated:markdown - Markdown
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.47.0
+    hooks:
+      - id: markdownlint
+        args: [--fix]
+
+# generated:shell - Shell
+  #
+  # exclude_types: [zsh] on both tools. Neither supports zsh, and neither says
+  # so — shellcheck lints a .zshrc as bash and reports nothing, while shfmt
+  # reformats it under bash rules, rewriting `>&2 }` to `>&2; }` — correct for
+  # bash and unnecessary in zsh. Both were silently out of contract, which is
+  # worse than either erroring. identify already tags these files zsh,
+  # so this is the native exclusion rather than a path regex that would have to
+  # enumerate .zshrc, .zprofile, .zlogin and the rest.
+  #
+  # shellcheck-py installs shellcheck's own release binary through pip and
+  # checks its sha256, so the hook needs no Docker daemon and no system
+  # package. Its tag is the shellcheck release it wraps, plus a packaging digit.
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.10.0.1
+    hooks:
+      - id: shellcheck
+        exclude_types: [zsh]
+
+  # shfmt has no pre-commit hooks file of its own, so this is the repo shfmt's
+  # README points at. Its `shfmt` id runs the prebuilt upstream binary, which
+  # keeps the hook off a Go toolchain; `shfmt-src` is the one that needs Go.
+  #
+  # No formatting args on purpose. A parser or printer flag does not merge with
+  # .editorconfig — it discards the file wholesale, so adding `--indent 2` here
+  # would silently drop switch_case_indent and binary_next_line along with it.
+  # Output flags (--write, --diff) are safe. .editorconfig is the style.
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: v3.13.1-1
+    hooks:
+      - id: shfmt
+        exclude_types: [zsh]
+
+  # bats ships no hook repo of its own, so this one is local.
+  #
+  # The guard distinguishes "this repo has no tests" from "this repo has tests
+  # and bats is missing". Only the first is allowed to pass: a bare `bats
+  # tests/` under language: system would be the second hook here to report
+  # success because its tool was absent. The first hid shellcheck findings
+  # behind a green run.
+  #
+  # The unset clears every variable git reads to find a repository. A commit
+  # from a linked worktree exports GIT_DIR and GIT_INDEX_FILE into each hook,
+  # and GIT_DIR outranks `git -C`, so a test running `git config` in its own
+  # scratch repo writes into the repository being committed instead.
+  #
+  # The suite runs one job per online core. Most of a bats test's cost is the
+  # framework re-sourcing its file and loading the helper libraries for every
+  # test, which no change to the tests removes, so wall time falls roughly by
+  # the core count. --jobs needs GNU parallel, and where it is not on PATH the
+  # suite runs serially rather than failing. getconf rather than nproc, which
+  # macOS lacks. A suite that cannot share a file across jobs sets
+  # BATS_NO_PARALLELIZE_WITHIN_FILE=true in its setup_file.
+  - repo: local
+    hooks:
+      - id: bats
+        name: bats
+        entry: bash -c 'unset $(git rev-parse --local-env-vars); compgen -G "tests/*.bats" > /dev/null || exit 0; command -v parallel > /dev/null || exec bats tests/; exec bats --jobs "$(getconf _NPROCESSORS_ONLN)" tests/'
+        language: system
+        pass_filenames: false
+
+# generated:codespell - Spell checking
+  - repo: https://github.com/codespell-project/codespell
+    rev: v2.4.1
+    hooks:
+      # Lock files are generated and mostly integrity hashes, so a base64
+      # fragment reads as a typo — a package-lock.json hash can contain a
+      # two-letter sequence codespell corrects. Nobody writes prose in them and
+      # nobody would fix a hit, since the next install would put it back.
+      - id: codespell
+        # `clear,rare` is codespell's own default and is restated because naming
+        # any dictionary replaces the list rather than adding to it.
+        #
+        # Dialect is deliberately not a dictionary here. A commit is the wrong
+        # place to catch a British spelling: by then the word is written, and the
+        # gate's only move is a sweep of text that already exists. The
+        # `british-spelling` rule reports it on the line as it is typed, which
+        # reaches every repo including ones with no pre-commit at all, and
+        # reaches an identifier, which codespell cannot — it matches whole
+        # tokens, so a file holding a compound like `<british-word>_override`
+        # exits 0 either way.
+        #
+        # `-H` because codespell skips any file whose *basename* starts with a
+        # dot and exits 0 rather than saying it read nothing. Without it this
+        # very file sits outside the check it installs, along with every other
+        # dot-named tracked file. A dot-named *directory* was always read, so
+        # `.github/**` never needed it. pre-commit passes tracked paths, so the
+        # flag widens what is read rather than reaching untracked files.
+        #
+        # `--uri-ignore-words-list=*` stops the check inside a URL, for the
+        # reason the go.mod note below gives: an address is a third party's
+        # name, and respelling one breaks the link rather than fixing a typo.
+        # The word is still checked everywhere outside a URL in the same file,
+        # so this narrows the context rather than switching the word off. The
+        # case that forced it is a security scanner's output captured as a test
+        # fixture, where the finding sits in a vendor's advisory URL and no edit
+        # is available to whoever hits it.
+        args: ['-H', '--builtin', 'clear,rare', '--uri-ignore-words-list=*']
+        # The second alternation is sops output. Ciphertext is base64, so it
+        # produces the same false hits a lock file's hashes do. The plain
+        # `secrets.yaml` name is covered alongside the *.enc.env convention.
+        #
+        # `go.mod` sits beside `go.sum` for the same reason one step earlier: it
+        # is mostly module paths, and a path is a third party's name rather than
+        # prose anyone here can correct. A transitive dependency can carry a
+        # module name codespell wants spelled differently, and no edit fixes it —
+        # the next `go mod tidy` writes it straight back. Naming such a module
+        # here would trip this hook on this very file.
+        #
+        # A delimited data file holds values that were captured rather than
+        # written, so a hit in one is the record and correcting it edits the
+        # observation. That holds whatever the values are — a scraped comment
+        # carries whatever its author typed, and a name column carries names
+        # nobody may respell — which is why the class is excluded rather than any
+        # one repo's data. `.tsv` is named beside `.csv` as the same format with
+        # a different delimiter.
+        #
+        # `gotk-components.yaml` is `flux install --export`, under the name
+        # `flux bootstrap` gives it. Its CRD descriptions are Flux's prose, and
+        # the file says DO NOT EDIT, so a hit there is fixed by no edit: the next
+        # export writes it back, as `go mod tidy` writes back a module path.
+        exclude: '(^|/)(.*-lock\.json|.*\.lock|uv\.lock|package-lock\.json|go\.sum|go\.mod|gotk-components\.yaml|secrets?[^/]*\.(ya?ml|env|json)|.*\.enc\.[^/]+|.*\.[ct]sv)$'
+
+# generated:refcheck - Reference checking
+  #
+  # `--moves` is what earns this a place on every commit, and running without
+  # it would be close to running nothing. The whole-tree half — every `source`
+  # and `bash` target — finds nothing on a tree that is already clean, which is
+  # the normal state. The moves half asks the question a rename actually leaves
+  # behind, for each one in the changeset, and that is where the findings are:
+  # call sites and documented commands still naming a path that moved.
+  #
+  # Deliberately no path spelled out above. A comment naming a real old path
+  # is itself a hit for it, in every repo this block is deployed to.
+  #
+  # Generic rather than shell-gated, because a pattern is language-agnostic:
+  # the hits land in Go, Vue and Python repos alike, in YAML and prose as
+  # readily as in scripts. The compiled languages catch their own broken
+  # *imports*, which is a different question from what a doc, a Dockerfile or a
+  # shell wrapper still says.
+  #
+  # No --strict: one advisory warning across every repo, and a warning is
+  # about fragility rather than breakage.
+  - repo: https://github.com/datapointchris/refcheck
+    rev: v2.7.4
+    hooks:
+      - id: refcheck
+        args: [--moves]
+
+# generated:python-format - Python: dependency lock
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    rev: 0.12.24
+    hooks:
+      - id: uv-lock
+
+  # Python: formatting
+  #
+  # types_or leaves out markdown, which ruff-pre-commit's ruff-format selects.
+  # ruff formats a Python fence in Markdown as source, and a fence here is often
+  # a figure: aligned comments and right-aligned paths, which the reflow
+  # destroys.
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.1
+    hooks:
+      - id: ruff-format
+        types_or: [python, pyi, jupyter]
+
+# generated:python-lint - Python: linting
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.1
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+
+  # Python: type checking (uses uv for full dependency visibility)
+  #
+  # --all-extras, because some repos keep mypy itself in a `dev` extra, and a
+  # plain `uv run` installs no extras. It also gives mypy the types an extra
+  # brings.
+  #
+  # mypy runs only where the project declares it. Without the guard, `uv run`
+  # falls back to whatever mypy is on PATH: a workstation's passes the commit,
+  # and a runner has none. The probe exits 3 for an absent mypy, a status
+  # neither uv nor python uses, so a sync that fails still fails the hook.
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy
+        entry: >-
+          bash -c 'uv run --all-extras python -c "import importlib.util as u, sys; sys.exit(0 if u.find_spec(sys.argv[1]) else 3)" mypy;
+          status=$?; case $status in
+          0) exec uv run --all-extras mypy . --install-types --non-interactive ;;
+          3) echo "mypy is not a project dependency, so nothing is type-checked" ;;
+          *) exit $status ;;
+          esac'
+        language: system
+        types: [python]
+        pass_filenames: false
+
+# generated:docker - Docker
+  #
+  # hadolint-py installs hadolint's own release binary through pip and checks
+  # its sha256, so the hook needs no Docker daemon and no system package. Its
+  # tag is the hadolint release it installs.
+  - repo: https://github.com/AleksaC/hadolint-py
+    rev: v2.14.0
+    hooks:
+      # DL3018 is DL3008's apk counterpart — the same "pin every package
+      # version" rule, for an Alpine base rather than a Debian one. Ignoring one
+      # and enforcing the other only means the Debian images pass and the Alpine
+      # ones do not; pinning a package version in either breaks on the next base
+      # image bump.
+      #
+      # The exclude is not about rules. hadolint matches on the Dockerfile name,
+      # and BuildKit's per-file ignore list is named <dockerfile>.dockerignore,
+      # so a repo using one gets a file whose name hadolint reads as a
+      # Dockerfile. It then parses an ignore list and fails on its first glob.
+      - id: hadolint
+        args: ["--ignore", "DL3008", "--ignore", "DL3018", "--ignore", "DL4006"]
+        exclude: '\.dockerignore$'
+
+  # Docker Compose's own parser reads each compose file alone. Interpolation
+  # is off, because the .env a file's ${VARIABLES} read is gitignored, so a
+  # checkout holds none, and a required ${VARIABLE:?} fails without it.
+  # --no-env-resolution leaves each service's env_file unopened for the same
+  # reason. A repo whose files interpolate from a committed env file declares
+  # them as compose_projects, which the next block parses merged.
+  #
+  # `language: system` runs the desk's `docker compose`, so a box without the
+  # compose plugin fails here rather than passing a compose change unread. CI's
+  # hooks job installs the pinned release first. Parsing needs no daemon.
+  - repo: local
+    hooks:
+      - id: docker-compose-config
+        name: docker compose config on each compose file
+        entry: bash -c 'docker compose version > /dev/null 2>&1 || { echo "docker compose is not on this machine, and the hook parses compose files with it" >&2; exit 1; }; for file in "$@"; do docker compose -f "$file" config --quiet --no-env-resolution --no-interpolate || { echo "$file does not parse" >&2; exit 1; }; done' --
+        language: system
+        files: '(^|/)(docker-)?compose([.-][^/]*)?\.ya?ml$'
+
+# generated:github-actions - GitHub Actions
+  - repo: https://github.com/jdx/jactionlint
+    rev: v1.8.2
+    hooks:
+      - id: jactionlint
+        args: ["-color", "-shellcheck="]
+
+# generated:terraform - Terraform
+  - repo: https://github.com/antonbabenko/pre-commit-terraform
+    rev: v1.99.5
+    hooks:
+      - id: terraform_validate
+      - id: terraform_fmt
+
+# generated:terraform-lint-and-docs - Terraform lint and module docs, at the release CI installs
+  # pre-commit installs each tool into an environment of its own, from the
+  # module and version below, which is the release generated CI downloads. A
+  # hook running the copy on PATH passes or fails by what that machine last
+  # installed.
+  #
+  # One pair per declared Terraform directory, run from it, the same as the CI
+  # job. Filenames are never passed, so files: only decides whether it runs.
+  - repo: local
+    hooks:
+      # --init installs the plugins a .tflint.hcl names. With none named it
+      # reads nothing from the network.
+      - id: tflint
+        name: tflint
+        entry: bash -c 'cd infra && tflint --init && exec tflint --recursive'
+        language: golang
+        additional_dependencies:
+          - github.com/terraform-linters/tflint@v0.64.0
+        pass_filenames: false
+        types: [terraform]
+        files: '^infra/'
+
+      # Writes only into a README.md already holding the begin marker, so a
+      # module nobody documents is left alone. md, --anchor=false and
+      # --html=false are what the CI step checks against.
+      - id: terraform-docs
+        name: terraform-docs
+        entry: >-
+          bash -c 'cd infra || exit 1; status=0;
+          for readme in $(git ls-files README.md "*/README.md"); do
+          grep -q "<!-- BEGIN_TF_DOCS -->" "$readme" || continue;
+          terraform-docs md --output-file README.md --output-mode inject
+          --anchor=false --html=false "$(dirname "$readme")" || status=1;
+          done; exit "$status"'
+        language: golang
+        additional_dependencies:
+          - github.com/terraform-docs/terraform-docs@v0.24.0
+        pass_filenames: false
+        types: [terraform]
+        files: '^infra/'
