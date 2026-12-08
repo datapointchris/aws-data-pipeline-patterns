@@ -1,24 +1,36 @@
-"""Point a Glue table at a new snapshot's folder, and leave every other field as Glue holds it.
+"""Point a table, such as customers, at the newest load of its snapshots table, such as customers_snapshots.
 
-UpdateTable replaces the whole table, so this reads the table first and changes only
-StorageDescriptor.Location. The columns and properties stay as apply_glue_tables.py set them from
-schemas/. The table's file there sets the parameter location_set_by_load: "true", so
-apply_glue_tables.py keeps the Location that this writes.
+The snapshots table is defined in schemas/ and holds every load, one load_date partition each. The
+current table is not in schemas/. Each load creates or updates it here from the snapshots table's
+definition, so its columns come from that one file, and its Location is the newest load's folder.
 """
 
 from typing import Any
 
+PARTITION_PROJECTION_PARAMETERS = ('projection.', 'storage.location.template')
+"""Parameters that describe the snapshots table's partitions. The current table has no partitions."""
 
-def point_table_at_snapshot(glue: Any, database: str, table_name: str, snapshot_location: str) -> None:
-    """Set the table's Location to snapshot_location, a folder such as s3://<bucket>/scd2/customers/snapshot_date=2026-12-08/.
 
-    GetTable returns fields that UpdateTable refuses, such as CreateTime and VersionId. Botocore's
-    TableInput shape names the fields that UpdateTable takes, so only those are sent back. VersionId
-    fails the update with ConcurrentModificationException when anything changed the table after the
-    read, rather than overwriting that change.
+def point_current_table_at_load(glue: Any, database: str, snapshots_table: str, current_table: str, load_date: str) -> None:
+    """Create or update current_table with snapshots_table's columns, at its load_date=<load_date>/ folder.
+
+    The update passes the current table's VersionId, so it fails with ConcurrentModificationException
+    when anything changed the table after the read, rather than overwriting that change.
     """
-    table = glue.get_table(DatabaseName=database, Name=table_name)['Table']
-    table_input_fields = glue.meta.service_model.shape_for('TableInput').members
-    table_input = {field: value for field, value in table.items() if field in table_input_fields}
-    table_input['StorageDescriptor']['Location'] = snapshot_location
-    glue.update_table(DatabaseName=database, TableInput=table_input, VersionId=table['VersionId'])
+    snapshots = glue.get_table(DatabaseName=database, Name=snapshots_table)['Table']
+    storage = dict(snapshots['StorageDescriptor'])
+    storage['Location'] = f'{storage["Location"].rstrip("/")}/load_date={load_date}/'
+    current_input = {
+        'Name': current_table,
+        'TableType': 'EXTERNAL_TABLE',
+        'StorageDescriptor': storage,
+        'Parameters': {
+            name: value for name, value in snapshots.get('Parameters', {}).items() if not name.startswith(PARTITION_PROJECTION_PARAMETERS)
+        },
+    }
+    try:
+        current = glue.get_table(DatabaseName=database, Name=current_table)['Table']
+    except glue.exceptions.EntityNotFoundException:
+        glue.create_table(DatabaseName=database, TableInput=current_input)
+        return
+    glue.update_table(DatabaseName=database, TableInput=current_input, VersionId=current['VersionId'])
