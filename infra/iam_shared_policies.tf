@@ -21,8 +21,7 @@ resource "aws_iam_policy" "write_pipeline_events" {
 # ---------------------------------------------------------------- every Glue job
 
 # What a Glue job needs to start and log, written out in place of AWSGlueServiceRole. That managed
-# policy grants glue:* on every resource, which includes glue:CreateTable and glue:UpdateTable.
-# Terraform owns every table here, so no job role may hold either.
+# policy grants glue:* on every resource.
 data "aws_iam_policy_document" "glue_job_runtime" {
   statement {
     sid       = "ReadJobScripts"

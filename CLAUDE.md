@@ -1,16 +1,6 @@
 # aws-data-pipeline-patterns
 
-The README carries the design and the reasons for it. Read the section that covers a component
-before changing it.
-
-## Build only what the request names
-
-The default is to add nothing beyond the request. Each extra is work that the user then has to
-review and remove.
-
-- Do not add Terraform, checks, tests, CI or Jenkins stages, or other extras that the request did
-  not name.
-- When the request needs something that it did not name, ask before adding it.
+The README carries the design and the reasons for it.
 
 ## Where a change goes
 
@@ -26,31 +16,12 @@ infra/                           one file per job, Lambda, state machine and top
 tests/                           runs without AWS
 ```
 
-- A new table is a new `schemas/<name>.yaml`, applied by `apply_glue_tables.py`. No table is
-  defined in `infra/`. A vendor table also goes in `vendor_tables` in `infra/locals.tf`.
-- A new component creates its clients and its `PipelineEventLogger` in its handler or `main`, never
-  at module level, and passes them down.
+- A new table is a new `schemas/<name>.yaml`, applied by `apply_glue_tables.py`. A vendor table
+  also goes in `vendor_tables` in `infra/locals.tf`.
 - A component's Terraform holds its own role in its own file. Shared policies are in
   `infra/iam_shared_policies.tf`.
 - Templated values in an `.asl.json` sit inside JSON strings, as `"{% ${name} %}"` or
   `$split('${name}', ',')`. The file then stays valid JSON for the `check-json` hook.
-
-## These decisions hold until their README section changes
-
-The README section named beside each one argues it.
-
-- No job role gets `glue:CreateTable`, `glue:UpdateTable` or `AWSGlueServiceRole`. See "`schemas/`
-  holds every table, and no job may create or change one".
-- The catalog is the only column list. No job keeps its own. See the same section.
-- No `Catch` for failure email. See "A failure emails from EventBridge, because no Catch sees every
-  way a run ends".
-- The pipeline_events table holds an exception's type and location, never its message. See
-  "`PipelineEventLogger` writes each line to stdout and to an Athena table".
-- Every vendor column stays a string. See "The ECS load streams each file through Polars on one
-  Fargate task per table".
-- `wait_for_drop_marker.handler` returns the task token when the marker is found, when the hours
-  run out, and when the wait raises. A failure before the wait or in a token step returns none. See
-  "The durable Lambda waits for hours behind a task token".
 
 ## Python versions
 

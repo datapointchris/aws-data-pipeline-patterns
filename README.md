@@ -5,7 +5,6 @@ Patterns for AWS data pipelines that can be followed from one id. It holds three
 - `PipelineEventLogger` writes every log line to stdout and to an Athena table keyed by `run_id`.
   It works the same from a Lambda, a Glue job and a container.
 - Every Glue table is one file in `schemas/`, and one command makes the catalog match the files.
-  No job can create or change a table.
 - A worked Step Functions pipeline uses both. It runs Lambda, a durable Lambda, a Glue Python shell
   job, a Glue Spark job, and an ECS task that loads gzipped CSV into Parquet with Polars.
 
@@ -140,7 +139,7 @@ WHERE event_date >= '2026-12-01' AND message = 'table loaded';
 Always filter on `event_date`. Partition projection turns it into a list of S3 prefixes, so a
 query without it reads every day since the range starts.
 
-## `schemas/` holds every table, and no job may create or change one
+## `schemas/` holds every table, and `apply_glue_tables.py` makes Glue match it
 
 Each table is one file: `schemas/<name>.yaml`. The file holds the request that Glue's
 `CreateTable` and `UpdateTable` calls take. Its columns, comments and storage read in one place.
@@ -166,12 +165,8 @@ uv run apply_glue_tables.py --database vendor_pipeline_dev --lake-bucket example
 In prod, the Jenkinsfile prints the table diff beside the Terraform plan, so the one approval covers
 both. The Jenkinsfile applies the tables after Terraform. Terraform creates their database.
 
-- **The catalog is the contract.** The header check, the Polars load and the partition check read
-  the table's columns from Glue with `glue:GetTable`. None of them holds its own list.
-- **No job role can write the catalog.** Each role grants `glue:GetTable` and nothing wider.
-  `AWSGlueServiceRole` is not attached anywhere. It grants `glue:*`, and that includes
-  `CreateTable` and `UpdateTable`. `infra/iam_shared_policies.tf` writes out what a Glue job needs
-  in its place.
+- **The jobs read each table's columns from Glue.** The header check, the Polars load and the
+  partition check call `glue:GetTable`. None of them holds its own list.
 - **Partition projection registers no partitions.** The vendor tables project `load_date`, and
   `pipeline_events` projects `event_date`. No job adds a partition and no crawler runs. Spark ignores
   projection, so the Spark job reads a partition by its S3 path.
