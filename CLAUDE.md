@@ -2,6 +2,15 @@
 
 The README carries the design and the reasons for it.
 
+## Build only what the request names
+
+The default is to add nothing beyond the request. Each extra is work that the user then has to
+review and remove.
+
+- Do not add Terraform, checks, tests, CI or Jenkins stages, or other extras that the request did
+  not name.
+- When the request needs something that it did not name, ask before adding it.
+
 ## Where a change goes
 
 ```text
