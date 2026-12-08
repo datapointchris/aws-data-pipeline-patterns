@@ -9,6 +9,8 @@ __pycache__/
 *.tfstate
 *.tfstate.*
 *.tfplan
+tfplan
+tfplan.json
 # Every environment's values stay out of the repository. The example is the one tracked.
 *.tfvars
 !*.tfvars.example
