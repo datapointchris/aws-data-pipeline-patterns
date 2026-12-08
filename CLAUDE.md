@@ -3,6 +3,15 @@
 The README carries the design and the reasons for it. Read the section that covers a component
 before changing it.
 
+## Build only what the request names
+
+The default is to add nothing beyond the request. Each extra is work that the user then has to
+review and remove.
+
+- Do not add Terraform, checks, tests, CI or Jenkins stages, or other extras that the request did
+  not name.
+- When the request needs something that it did not name, ask before adding it.
+
 ## Where a change goes
 
 ```text
@@ -17,8 +26,8 @@ infra/                           one file per job, Lambda, state machine and top
 tests/                           runs without AWS
 ```
 
-- A new table is a new `schemas/<name>.yaml`. A vendor table also goes in `vendor_tables` in
-  `infra/locals.tf`.
+- A new table is a new `schemas/<name>.yaml`, applied by `apply_glue_tables.py`. No table is
+  defined in `infra/`. A vendor table also goes in `vendor_tables` in `infra/locals.tf`.
 - A new component creates its clients and its `PipelineEventLogger` in its handler or `main`, never
   at module level, and passes them down.
 - A component's Terraform holds its own role in its own file. Shared policies are in
