@@ -1,5 +1,6 @@
 # The main state machine's check once every table has loaded. lambdas/check_run.py fails the run
-# when any table's load_date partition holds no Parquet.
+# when any table's load_date partition holds no Parquet. Otherwise it points each current table,
+# such as customers, at the run's partition of its snapshots table.
 
 data "archive_file" "check_run" {
   type        = "zip"
@@ -13,11 +14,15 @@ data "archive_file" "check_run" {
     content  = file("${path.module}/../pipeline_event_logger.py")
     filename = "pipeline_event_logger.py"
   }
+  source {
+    content  = file("${path.module}/../glue_table_location.py")
+    filename = "glue_table_location.py"
+  }
 }
 
 resource "aws_lambda_function" "check_run" {
   function_name    = "${var.name_prefix}-check-run"
-  description      = "Fail the run unless every table's load_date partition holds Parquet."
+  description      = "Fail the run unless every table's load_date partition holds Parquet, then point each current table at it."
   role             = aws_iam_role.check_run.arn
   handler          = "check_run.handler"
   runtime          = "python3.13"
@@ -58,6 +63,18 @@ data "aws_iam_policy_document" "check_run" {
     sid       = "ReadTableLocations"
     actions   = ["glue:GetTable"]
     resources = local.glue_catalog_arns
+  }
+
+  statement {
+    sid     = "PointCurrentTables"
+    actions = ["glue:CreateTable", "glue:UpdateTable"]
+    resources = concat(
+      [
+        "arn:aws:glue:${var.aws_region}:${local.account_id}:catalog",
+        "arn:aws:glue:${var.aws_region}:${local.account_id}:database/${var.glue_database_name}",
+      ],
+      [for table in local.vendor_tables : "arn:aws:glue:${var.aws_region}:${local.account_id}:table/${var.glue_database_name}/${table}"],
+    )
   }
 
   statement {

@@ -1,4 +1,8 @@
-# The orders vendor table. The load-gz-csv-table container writes one load_date partition per run.
+# Every load of the vendor's orders, one load_date partition per run, written by the
+# load-gz-csv-table container.
+#
+# The orders table is not in schemas/. The check-run Lambda creates or updates it from this file
+# once a run passes, with these columns, pointed at the run's load_date folder.
 #
 # These columns are the contract for the vendor's orders files. The check-drop-headers job and the
 # container both read them from the catalog and fail on any file whose header differs.
@@ -8,8 +12,8 @@
 
 DatabaseName: ${DATABASE}
 TableInput:
-  Name: orders
-  Description: "The vendor's orders, as delivered, one partition per load."
+  Name: orders_snapshots
+  Description: "Every load of the vendor's orders, as delivered, one partition per load."
   TableType: EXTERNAL_TABLE
   PartitionKeys:
     - {Name: load_date, Type: string}

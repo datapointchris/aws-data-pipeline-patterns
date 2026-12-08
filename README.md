@@ -4,12 +4,15 @@ Patterns for AWS data pipelines that can be followed from one id. It holds three
 
 - `PipelineEventLogger` writes every log line to stdout and to an Athena table keyed by `run_id`.
   It works the same from a Lambda, a Glue job and a container.
-- Every Glue table is one file in `schemas/`, and one command makes the catalog match the files.
+- Every Glue table's columns are in one file in `schemas/`, and one command makes the catalog
+  match the files. Each vendor table keeps every load in `<table>_snapshots`, and each run points
+  `<table>` at its newest load.
 - A worked Step Functions pipeline uses both. It runs Lambda, a durable Lambda, a Glue Python shell
   job, a Glue Spark job, and an ECS task that loads gzipped CSV into Parquet with Polars.
 
 ```text
 pipeline_event_logger.py         the logger every component imports
+glue_table_location.py           points a current table at the newest load of its snapshots table
 lambdas/                         one file per Lambda, plus the durable Lambda's bundle script
 glue_jobs/                       the Glue job scripts and the catalog check they share
 containers/load_gz_csv_table/    the Polars load, its Dockerfile and requirements
@@ -34,7 +37,7 @@ graph TD
     map --> load[[load_table state machine, one per table]]
     load --> polars[LoadGzCsvTable<br/>ECS Fargate, Polars]
     polars --> partition[CheckLoadedPartition<br/>Glue Spark]
-    partition --> check[CheckRun<br/>Lambda]
+    partition --> check[CheckRun<br/>Lambda, points each current table]
     check --> notify[NotifyRunResult<br/>Lambda, emails the summary]
     main_failed([main ends FAILED, TIMED_OUT or ABORTED]) -->|EventBridge rule| notify
 ```
@@ -139,7 +142,7 @@ WHERE event_date >= '2026-12-01' AND message = 'table loaded';
 Always filter on `event_date`. Partition projection turns it into a list of S3 prefixes, so a
 query without it reads every day since the range starts.
 
-## `schemas/` holds every table, and `apply_glue_tables.py` makes Glue match it
+## `schemas/` holds every table's columns, and `apply_glue_tables.py` makes Glue match them
 
 Each table is one file: `schemas/<name>.yaml`. The file holds the request that Glue's
 `CreateTable` and `UpdateTable` calls take. Its columns, comments and storage read in one place.
@@ -166,8 +169,8 @@ In prod, the Jenkinsfile prints the table diff beside the Terraform plan, so the
 both. The Jenkinsfile applies the tables after Terraform. Terraform creates their database.
 
 - **The jobs read each table's columns from Glue.** The header check, the Polars load and the
-  partition check call `glue:GetTable`. None of them holds its own list.
-- **Partition projection registers no partitions.** The vendor tables project `load_date`, and
+  partition check call `glue:GetTable` on `<table>_snapshots`. None of them holds its own list.
+- **Partition projection registers no partitions.** The snapshots tables project `load_date`, and
   `pipeline_events` projects `event_date`. No job adds a partition and no crawler runs. Spark ignores
   projection, so the Spark job reads a partition by its S3 path.
 - **A schema change is an apply before a deploy.** A file with a new header fails the header check
@@ -175,8 +178,43 @@ both. The Jenkinsfile applies the tables after Terraform. Terraform creates thei
   `apply_glue_tables.py`. The Jenkinsfile applies the tables before it pushes the image for the
   same reason.
 
-Adding a vendor table takes two edits. Write `schemas/<name>.yaml`, then add the table to
-`vendor_tables` in `infra/locals.tf`. The run's table list and the Map follow from that list.
+Adding a vendor table takes two edits. Write `schemas/<name>_snapshots.yaml`, then add `<name>` to
+`vendor_tables` in `infra/locals.tf`. The run's table list, the Map, and `CheckRun`'s permission to
+create the `<name>` table follow from that list.
+
+## Each vendor table is `<table>_snapshots`, and `<table>` points at the newest run that passed
+
+`customers_snapshots` holds every load, one `load_date` partition each, under
+`s3://<bucket>/vendor/customers/`. Its file in `schemas/` is the only column list. The `customers`
+table that people query is not in `schemas/`. It exists only in the catalog, and points at one
+load's folder.
+
+```python
+# lambdas/check_run.py, once every table's partition holds Parquet
+for table in event['tables']:
+    point_current_table_at_load(glue, database, f'{table}_snapshots', table, event['load_date'])
+
+# glue_table_location.py
+#   copy customers_snapshots' columns, formats and SerDe, and leave out its partition projection
+#   Location = s3://<bucket>/vendor/customers/load_date=<load_date>/
+#   create customers on the first run, update it with VersionId after
+```
+
+- **A run publishes every table at once, or none.** A failed load fails the Map, so `CheckRun`
+  never runs and every current table stays on the last run that passed. This is the
+  write-audit-publish pattern: the load writes, the checks audit, `CheckRun` publishes.
+- **A new column reaches `customers` on the next run, not at deploy.** The load that `customers`
+  points at was written before the column existed.
+- **`CheckRun` is the one component that writes the catalog.** It holds `glue:CreateTable` and
+  `glue:UpdateTable` on the current tables only. `apply_glue_tables.py` never touches them.
+
+```sql
+-- the newest load that passed
+SELECT * FROM vendor_pipeline.customers;
+
+-- any earlier load
+SELECT * FROM vendor_pipeline.customers_snapshots WHERE load_date = '2026-12-03';
+```
 
 ## A failure emails from EventBridge, because no Catch sees every way a run ends
 

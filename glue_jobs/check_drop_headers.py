@@ -79,7 +79,7 @@ def check_drop_headers(s3, glue, pipeline_logger: PipelineEventLogger, arguments
 
     bad_files = 0
     for table, keys in manifest['tables'].items():
-        expected = catalog_columns(glue, arguments['glue_database'], table)
+        expected = catalog_columns(glue, arguments['glue_database'], f'{table}_snapshots')
         for key in keys:
             problem = header_problem(expected, read_header(s3, manifest['landing_bucket'], key))
             if problem is not None:

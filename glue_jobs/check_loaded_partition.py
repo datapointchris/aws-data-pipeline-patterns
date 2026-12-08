@@ -37,11 +37,12 @@ def main() -> None:
 
 def check_loaded_partition(spark: SparkSession, glue, pipeline_logger: PipelineEventLogger, arguments: dict) -> None:
     table = arguments['table']
-    location = glue.get_table(DatabaseName=arguments['glue_database'], Name=table)['Table']['StorageDescriptor']['Location']
+    snapshots_table = f'{table}_snapshots'
+    location = glue.get_table(DatabaseName=arguments['glue_database'], Name=snapshots_table)['Table']['StorageDescriptor']['Location']
     partition_path = f'{location.rstrip("/")}/load_date={arguments["load_date"]}/'
 
     partition = spark.read.parquet(partition_path)
-    check_dataframe_matches_catalog(partition, glue, arguments['glue_database'], table)
+    check_dataframe_matches_catalog(partition, glue, arguments['glue_database'], snapshots_table)
 
     rows = partition.count()
     if rows == 0:

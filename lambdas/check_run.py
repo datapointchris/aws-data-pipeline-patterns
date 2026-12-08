@@ -1,13 +1,16 @@
-"""The main state machine's check once every table has loaded: each table's partition for the run holds Parquet.
+"""The main state machine's check once every table has loaded, and the step that publishes the run.
 
-Each table's own load already checked its partition. This step is the run-level gate. It catches a
-table that never ran, such as one missing from the fan-out, which no per-table check can see.
+Each table's own load already checked its partition in <table>_snapshots. This step is the run-level
+gate. It catches a table that never ran, such as one missing from the fan-out, which no per-table
+check can see. Once every table passes, it points each current table, such as customers, at the
+run's load_date folder. A run that fails anywhere moves no current table.
 """
 
 import os
 
 import boto3
 
+from glue_table_location import point_current_table_at_load
 from pipeline_event_logger import PipelineEventLogger
 
 
@@ -22,7 +25,7 @@ def partition_parquet_objects(s3, glue, database: str, table: str, load_date: st
 
 
 def handler(event: dict, context: object) -> dict:
-    """Fail unless every table in the run has Parquet in its load_date partition.
+    """Fail unless every table in the run has Parquet in its load_date partition, then point each current table there.
 
     Args:
         event: run_id, load_date, log_level and tables, from the main state machine.
@@ -41,13 +44,18 @@ def handler(event: dict, context: object) -> dict:
 
 
 def check_run(s3, glue, pipeline_logger: PipelineEventLogger, event: dict) -> dict:
+    database = os.environ['GLUE_DATABASE']
     tables_without_parquet = []
     for table in event['tables']:
-        objects = partition_parquet_objects(s3, glue, os.environ['GLUE_DATABASE'], table, event['load_date'])
+        objects = partition_parquet_objects(s3, glue, database, f'{table}_snapshots', event['load_date'])
         pipeline_logger.info('table partition checked', table=table, files=len(objects), bytes=sum(item['Size'] for item in objects))
         if not objects:
             tables_without_parquet.append(table)
 
     if tables_without_parquet:
         raise ValueError(f'No Parquet in load_date={event["load_date"]} for: {", ".join(tables_without_parquet)}')
+
+    for table in event['tables']:
+        point_current_table_at_load(glue, database, f'{table}_snapshots', table, event['load_date'])
+        pipeline_logger.info('current table pointed at the load', table=table, load_date=event['load_date'])
     return {'tables_checked': len(event['tables'])}

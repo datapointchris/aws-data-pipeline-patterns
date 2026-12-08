@@ -15,6 +15,7 @@ review and remove.
 
 ```text
 pipeline_event_logger.py         the logger. Python 3.9, because the Glue Python shell job imports it
+glue_table_location.py           points <table> at the newest load of <table>_snapshots. check_run imports it
 lambdas/                         one handler per file. the durable one is bundled by its script
 glue_jobs/                       Glue scripts, plus dataframe_catalog_check.py, which two jobs share
 containers/load_gz_csv_table/    the Polars load. built from the repository root
@@ -25,8 +26,9 @@ infra/                           one file per job, Lambda, state machine and top
 tests/                           runs without AWS
 ```
 
-- A new table is a new `schemas/<name>.yaml`, applied by `apply_glue_tables.py`. A vendor table
-  also goes in `vendor_tables` in `infra/locals.tf`.
+- A new table is a new `schemas/<name>.yaml`, applied by `apply_glue_tables.py`. A vendor table is
+  `schemas/<name>_snapshots.yaml` plus `<name>` in `vendor_tables` in `infra/locals.tf`. The
+  `<name>` table is not in `schemas/`. `lambdas/check_run.py` creates and moves it.
 - A component's Terraform holds its own role in its own file. Shared policies are in
   `infra/iam_shared_policies.tf`.
 - Templated values in an `.asl.json` sit inside JSON strings, as `"{% ${name} %}"` or
