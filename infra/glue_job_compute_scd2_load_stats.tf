@@ -36,7 +36,7 @@ resource "aws_glue_job" "compute_scd2_load_stats" {
       "s3://${var.artifact_bucket}/${aws_s3_object.dataframe_catalog_check_module.key}",
     ])
     "--stats_database"                   = aws_glue_catalog_database.pipeline.name
-    "--stats_table"                      = aws_glue_catalog_table.scd2_load_stats.name
+    "--stats_table"                      = "scd2_load_stats"
     "--pipeline_events_bucket"           = var.lake_bucket
     "--job-language"                     = "python"
     "--job-bookmark-option"              = "job-bookmark-disable"

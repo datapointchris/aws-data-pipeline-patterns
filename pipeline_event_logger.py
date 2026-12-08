@@ -5,7 +5,7 @@ also writes one JSON object to
 
     s3://<bucket>/pipeline_events/event_date=<YYYY-MM-DD>/<run_id>/<event_id>.json
 
-The pipeline_events table in infra/glue_table_pipeline_events.tf reads those objects. One Athena
+The pipeline_events table in schemas/pipeline_events.yaml reads those objects. One Athena
 query then returns every event of a run, whichever service wrote it.
 
 Logging never fails the job that calls it:
