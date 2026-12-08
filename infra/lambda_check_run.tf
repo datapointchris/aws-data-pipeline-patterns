@@ -28,7 +28,7 @@ resource "aws_lambda_function" "check_run" {
   environment {
     variables = {
       GLUE_DATABASE          = aws_glue_catalog_database.pipeline.name
-      PIPELINE_EVENTS_BUCKET = var.lake_bucket
+      PIPELINE_EVENTS_BUCKET = var.bucket
     }
   }
 }
@@ -63,7 +63,7 @@ data "aws_iam_policy_document" "check_run" {
   statement {
     sid       = "ListLoadedPartitions"
     actions   = ["s3:ListBucket"]
-    resources = ["arn:aws:s3:::${var.lake_bucket}"]
+    resources = ["arn:aws:s3:::${var.bucket}"]
     condition {
       test     = "StringLike"
       variable = "s3:prefix"

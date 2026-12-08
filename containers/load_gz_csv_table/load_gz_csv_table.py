@@ -94,7 +94,7 @@ def main() -> None:
 def load_table(s3, glue, pipeline_logger: PipelineEventLogger) -> None:
     table = os.environ['TABLE']
     load_date = os.environ['LOAD_DATE']
-    manifest = json.loads(s3.get_object(Bucket=os.environ['LAKE_BUCKET'], Key=os.environ['MANIFEST_KEY'])['Body'].read())
+    manifest = json.loads(s3.get_object(Bucket=os.environ['BUCKET'], Key=os.environ['MANIFEST_KEY'])['Body'].read())
     keys = manifest['tables'][table]
     definition = catalog_table(glue, os.environ['GLUE_DATABASE'], table)
     pipeline_logger.info('load started', table=table, load_date=load_date, files=len(keys))

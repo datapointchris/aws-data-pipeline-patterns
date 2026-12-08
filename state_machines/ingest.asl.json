@@ -30,7 +30,7 @@
       "Next": "ListDropFiles"
     },
     "ListDropFiles": {
-      "Comment": "Write every .csv.gz key per table to s3://<lake>/pipeline_manifests/<run_id>.json. Only the manifest's key moves through the state machines, because a state's payload is capped at 256 KB.",
+      "Comment": "Write every .csv.gz key per table to s3://<bucket>/pipeline_manifests/<run_id>.json. Only the manifest's key moves through the state machines, because a state's payload is capped at 256 KB.",
       "Type": "Task",
       "Resource": "arn:aws:states:::lambda:invoke",
       "Arguments": {

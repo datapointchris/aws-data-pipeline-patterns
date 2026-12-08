@@ -46,9 +46,9 @@ resource "aws_ecs_task_definition" "load_gz_csv_table" {
       image     = "${aws_ecr_repository.load_gz_csv_table.repository_url}:${var.image_tag}"
       essential = true
       environment = [
-        { name = "LAKE_BUCKET", value = var.lake_bucket },
+        { name = "BUCKET", value = var.bucket },
         { name = "GLUE_DATABASE", value = aws_glue_catalog_database.pipeline.name },
-        { name = "PIPELINE_EVENTS_BUCKET", value = var.lake_bucket },
+        { name = "PIPELINE_EVENTS_BUCKET", value = var.bucket },
       ]
       logConfiguration = {
         logDriver = "awslogs"
@@ -94,7 +94,7 @@ data "aws_iam_policy_document" "load_gz_csv_table_task" {
   statement {
     sid       = "ReadManifest"
     actions   = ["s3:GetObject"]
-    resources = ["arn:aws:s3:::${var.lake_bucket}/pipeline_manifests/*"]
+    resources = ["arn:aws:s3:::${var.bucket}/pipeline_manifests/*"]
   }
 
   statement {
@@ -106,7 +106,7 @@ data "aws_iam_policy_document" "load_gz_csv_table_task" {
   statement {
     sid       = "ListLoadedPartition"
     actions   = ["s3:ListBucket"]
-    resources = ["arn:aws:s3:::${var.lake_bucket}"]
+    resources = ["arn:aws:s3:::${var.bucket}"]
     condition {
       test     = "StringLike"
       variable = "s3:prefix"
@@ -122,7 +122,7 @@ data "aws_iam_policy_document" "load_gz_csv_table_task" {
       "s3:DeleteObject",
       "s3:AbortMultipartUpload",
     ]
-    resources = ["arn:aws:s3:::${var.lake_bucket}/vendor/*"]
+    resources = ["arn:aws:s3:::${var.bucket}/vendor/*"]
   }
 
   statement {

@@ -4,7 +4,7 @@
 # container both read them from the catalog and fail on any file whose header differs.
 # Every column is a string, so a value like N/A or a leading zero survives the load.
 #
-# apply_glue_tables.py fills ${DATABASE} and ${LAKE_BUCKET}. Athena fills ${load_date} at query time.
+# apply_glue_tables.py fills ${DATABASE} and ${BUCKET}. Athena fills ${load_date} at query time.
 
 DatabaseName: ${DATABASE}
 TableInput:
@@ -20,7 +20,7 @@ TableInput:
       - {Name: order_date,   Type: string}
       - {Name: status,       Type: string}
       - {Name: total_amount, Type: string}
-    Location: s3://${LAKE_BUCKET}/vendor/orders/
+    Location: s3://${BUCKET}/vendor/orders/
     InputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat
     OutputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat
     SerdeInfo:
@@ -34,4 +34,4 @@ TableInput:
     projection.load_date.range: "2026-01-01,NOW"
     projection.load_date.interval: "1"
     projection.load_date.interval.unit: DAYS
-    storage.location.template: s3://${LAKE_BUCKET}/vendor/orders/load_date=${load_date}/
+    storage.location.template: s3://${BUCKET}/vendor/orders/load_date=${load_date}/

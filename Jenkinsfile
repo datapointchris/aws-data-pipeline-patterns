@@ -46,7 +46,7 @@ pipeline {
         sh '''
           uv run apply_glue_tables.py --dry-run \
             --database "$(jq -r .planned_values.outputs.glue_database.value infra/tfplan.json)" \
-            --lake-bucket "$(jq -r .planned_values.outputs.lake_bucket.value infra/tfplan.json)"
+            --bucket "$(jq -r .planned_values.outputs.bucket.value infra/tfplan.json)"
         '''
       }
     }
@@ -73,7 +73,7 @@ pipeline {
         sh '''
           uv run apply_glue_tables.py \
             --database "$(jq -r .planned_values.outputs.glue_database.value infra/tfplan.json)" \
-            --lake-bucket "$(jq -r .planned_values.outputs.lake_bucket.value infra/tfplan.json)"
+            --bucket "$(jq -r .planned_values.outputs.bucket.value infra/tfplan.json)"
         '''
       }
     }

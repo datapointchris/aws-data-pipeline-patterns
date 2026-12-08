@@ -3,7 +3,7 @@
 # These columns are the contract for the vendor's customers files. The check-drop-headers job and
 # the container both read them from the catalog and fail on any file whose header differs.
 #
-# apply_glue_tables.py fills ${DATABASE} and ${LAKE_BUCKET}. Athena fills ${load_date} at query time.
+# apply_glue_tables.py fills ${DATABASE} and ${BUCKET}. Athena fills ${load_date} at query time.
 
 DatabaseName: ${DATABASE}
 TableInput:
@@ -19,7 +19,7 @@ TableInput:
       - {Name: email,       Type: string}
       - {Name: postal_code, Type: string}
       - {Name: signup_date, Type: string}
-    Location: s3://${LAKE_BUCKET}/vendor/customers/
+    Location: s3://${BUCKET}/vendor/customers/
     InputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat
     OutputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat
     SerdeInfo:
@@ -33,4 +33,4 @@ TableInput:
     projection.load_date.range: "2026-01-01,NOW"
     projection.load_date.interval: "1"
     projection.load_date.interval.unit: DAYS
-    storage.location.template: s3://${LAKE_BUCKET}/vendor/customers/load_date=${load_date}/
+    storage.location.template: s3://${BUCKET}/vendor/customers/load_date=${load_date}/

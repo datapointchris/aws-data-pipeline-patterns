@@ -26,7 +26,7 @@ resource "aws_lambda_function" "record_run_start" {
 
   environment {
     variables = {
-      PIPELINE_EVENTS_BUCKET = var.lake_bucket
+      PIPELINE_EVENTS_BUCKET = var.bucket
       VENDOR_TABLES          = join(",", local.vendor_tables)
     }
   }

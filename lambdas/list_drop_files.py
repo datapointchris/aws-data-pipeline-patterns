@@ -4,7 +4,7 @@ The manifest is the one list of files that the whole run agrees on. The header c
 each table's load reads its own table's keys from it. A file that lands after this step is
 therefore neither checked nor loaded by this run, rather than loaded without a check.
 
-The manifest is written to s3://<lake>/pipeline_manifests/<run_id>.json, and the state machine
+The manifest is written to s3://<bucket>/pipeline_manifests/<run_id>.json, and the state machine
 passes its key along. The key list is never passed through the state machine itself, because a
 state's input is capped at 256 KB.
 """
@@ -68,6 +68,6 @@ def write_manifest(s3, pipeline_logger: PipelineEventLogger, event: dict) -> dic
         raise ValueError(f'No .csv.gz files under {VENDOR_PREFIX}<table>/ for: {", ".join(tables_without_files)}')
 
     manifest_key = f'{MANIFEST_PREFIX}{pipeline_logger.run_id}.json'
-    s3.put_object(Bucket=os.environ['LAKE_BUCKET'], Key=manifest_key, Body=json.dumps(manifest, indent=2).encode('utf-8'))
+    s3.put_object(Bucket=os.environ['BUCKET'], Key=manifest_key, Body=json.dumps(manifest, indent=2).encode('utf-8'))
     pipeline_logger.info('manifest written', manifest_key=manifest_key)
     return {'manifest_key': manifest_key}

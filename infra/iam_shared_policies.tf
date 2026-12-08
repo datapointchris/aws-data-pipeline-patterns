@@ -8,7 +8,7 @@ data "aws_iam_policy_document" "write_pipeline_events" {
   statement {
     sid       = "WritePipelineEvents"
     actions   = ["s3:PutObject"]
-    resources = ["arn:aws:s3:::${var.lake_bucket}/pipeline_events/*"]
+    resources = ["arn:aws:s3:::${var.bucket}/pipeline_events/*"]
   }
 }
 

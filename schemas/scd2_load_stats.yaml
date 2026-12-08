@@ -4,7 +4,7 @@
 # The job compares its DataFrame with these columns before it writes, and fails on any difference.
 # A change here is applied before the job that writes the new shape is deployed.
 #
-# apply_glue_tables.py fills ${DATABASE} and ${LAKE_BUCKET}.
+# apply_glue_tables.py fills ${DATABASE} and ${BUCKET}.
 
 DatabaseName: ${DATABASE}
 TableInput:
@@ -23,7 +23,7 @@ TableInput:
       - {Name: current_rows_after, Type: bigint,    Comment: "Open rows once this load is applied."}
       - {Name: history_rows_after, Type: bigint,    Comment: "Every row opened on or before this load, open or closed."}
       - {Name: computed_ts,        Type: timestamp, Comment: "UTC time the job computed the row."}
-    Location: s3://${LAKE_BUCKET}/scd2_load_stats/
+    Location: s3://${BUCKET}/scd2_load_stats/
     InputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat
     OutputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat
     SerdeInfo:

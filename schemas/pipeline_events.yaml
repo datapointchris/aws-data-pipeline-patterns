@@ -1,7 +1,7 @@
 # The pipeline_events table: one row per PipelineEventLogger call that reached S3.
 #
 # pipeline_event_logger.py writes one JSON object per event to
-#   s3://<lake_bucket>/pipeline_events/event_date=<YYYY-MM-DD>/<run_id>/<event_id>.json
+#   s3://<bucket>/pipeline_events/event_date=<YYYY-MM-DD>/<run_id>/<event_id>.json
 # and this table reads them. Athena reads the <run_id>/ folders under each date as part of it.
 #
 # Partition projection computes the event_date partitions from the range below, so nothing ever
@@ -12,7 +12,7 @@
 # null. Renaming or retyping one breaks the older objects, so that change also raises
 # PIPELINE_EVENTS_SCHEMA_VERSION in pipeline_event_logger.py.
 #
-# apply_glue_tables.py fills ${DATABASE} and ${LAKE_BUCKET}. Athena fills ${event_date} at query time.
+# apply_glue_tables.py fills ${DATABASE} and ${BUCKET}. Athena fills ${event_date} at query time.
 
 DatabaseName: ${DATABASE}
 TableInput:
@@ -33,7 +33,7 @@ TableInput:
       - {Name: attributes,         Type: string,    Comment: "The call's keyword arguments as a JSON object. Read one with json_extract_scalar(attributes, '$.rows')."}
       - {Name: exception_type,     Type: string,    Comment: "Set by pipeline_logger.exception: the exception's class name, such as ValueError."}
       - {Name: exception_location, Type: string,    Comment: "Set by pipeline_logger.exception: the raising line, as file.py:88 in function. The traceback is in CloudWatch."}
-    Location: s3://${LAKE_BUCKET}/pipeline_events/
+    Location: s3://${BUCKET}/pipeline_events/
     InputFormat: org.apache.hadoop.mapred.TextInputFormat
     OutputFormat: org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat
     SerdeInfo:
@@ -47,4 +47,4 @@ TableInput:
     projection.event_date.range: "2026-01-01,NOW"
     projection.event_date.interval: "1"
     projection.event_date.interval.unit: DAYS
-    storage.location.template: s3://${LAKE_BUCKET}/pipeline_events/event_date=${event_date}/
+    storage.location.template: s3://${BUCKET}/pipeline_events/event_date=${event_date}/

@@ -4,7 +4,7 @@
 # ///
 """Make each Glue table match its file in schemas/, creating it when it does not exist.
 
-uv run apply_glue_tables.py --database <glue database> --lake-bucket <lake bucket> [--dry-run]
+uv run apply_glue_tables.py --database <glue database> --bucket <bucket> [--dry-run]
 """
 
 import argparse
@@ -18,9 +18,9 @@ import boto3
 import yaml
 
 
-def read_table_request(path: pathlib.Path, database: str, lake_bucket: str) -> dict:
-    """Fill ${DATABASE} and ${LAKE_BUCKET}, and leave ${event_date} and ${load_date} for Athena."""
-    text = string.Template(path.read_text()).safe_substitute(DATABASE=database, LAKE_BUCKET=lake_bucket)
+def read_table_request(path: pathlib.Path, database: str, bucket: str) -> dict:
+    """Fill ${DATABASE} and ${BUCKET}, and leave ${event_date} and ${load_date} for Athena."""
+    text = string.Template(path.read_text()).safe_substitute(DATABASE=database, BUCKET=bucket)
     return yaml.safe_load(text)
 
 
@@ -48,14 +48,14 @@ def as_yaml_lines(value: Any) -> list[str]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--database', required=True, help='The Glue database, such as vendor_pipeline_dev.')
-    parser.add_argument('--lake-bucket', required=True, help='The bucket the tables read, such as example-lake-dev.')
+    parser.add_argument('--bucket', required=True, help='The bucket the tables read, such as example-dev.')
     parser.add_argument('--schemas', type=pathlib.Path, default=pathlib.Path('schemas'), help='The directory of table files.')
     parser.add_argument('--dry-run', action='store_true', help='Print what would change, and change nothing.')
     arguments = parser.parse_args()
 
     glue = boto3.client('glue')
     for path in sorted(arguments.schemas.glob('*.yaml')):
-        request = read_table_request(path, arguments.database, arguments.lake_bucket)
+        request = read_table_request(path, arguments.database, arguments.bucket)
         wanted = request['TableInput']
         name = wanted['Name']
         current = get_table_or_none(glue, request['DatabaseName'], name)

@@ -13,9 +13,9 @@ output "glue_database" {
   value       = aws_glue_catalog_database.pipeline.name
 }
 
-output "lake_bucket" {
+output "bucket" {
   description = "Bucket the Glue tables read. apply_glue_tables.py fills it into schemas/."
-  value       = var.lake_bucket
+  value       = var.bucket
 }
 
 output "lambda_function_names" {

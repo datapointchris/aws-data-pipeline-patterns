@@ -38,7 +38,7 @@ resource "aws_lambda_function" "wait_for_drop_marker" {
   environment {
     variables = {
       LANDING_BUCKET         = var.landing_bucket
-      PIPELINE_EVENTS_BUCKET = var.lake_bucket
+      PIPELINE_EVENTS_BUCKET = var.bucket
       DROP_WAIT_HOURS        = var.drop_wait_hours
     }
   }

@@ -18,13 +18,13 @@ class FailingS3:
 
 def test_event_lands_in_its_run_partition_with_attributes_as_json(capsys):
     s3 = RecordingS3()
-    pipeline_logger = PipelineEventLogger(s3, 'lake', 'run-1', 'load-gz-csv-table')
+    pipeline_logger = PipelineEventLogger(s3, 'bucket', 'run-1', 'load-gz-csv-table')
 
     pipeline_logger.info('table loaded', table='orders', rows=1200)
 
     [request] = s3.objects
     event = json.loads(request['Body'])
-    assert request['Bucket'] == 'lake'
+    assert request['Bucket'] == 'bucket'
     assert request['Key'] == f'pipeline_events/event_date={event["event_ts"][:10]}/run-1/{event["event_id"]}.json'
     assert event['component_name'] == 'load-gz-csv-table'
     assert event['level'] == 'INFO'
@@ -34,7 +34,7 @@ def test_event_lands_in_its_run_partition_with_attributes_as_json(capsys):
 
 def test_exception_records_its_type_and_line_but_not_its_message():
     s3 = RecordingS3()
-    pipeline_logger = PipelineEventLogger(s3, 'lake', 'run-1', 'check-run')
+    pipeline_logger = PipelineEventLogger(s3, 'bucket', 'run-1', 'check-run')
 
     try:
         raise ValueError('customer 4411 has a bad row')
@@ -49,7 +49,7 @@ def test_exception_records_its_type_and_line_but_not_its_message():
 
 
 def test_logging_never_fails_the_job(capsys):
-    pipeline_logger = PipelineEventLogger(FailingS3(), 'lake', None, 'record-run-start')
+    pipeline_logger = PipelineEventLogger(FailingS3(), 'bucket', None, 'record-run-start')
 
     pipeline_logger.info('run started')
 
@@ -59,7 +59,7 @@ def test_logging_never_fails_the_job(capsys):
 
 def test_debug_below_the_level_writes_nothing(capsys):
     s3 = RecordingS3()
-    pipeline_logger = PipelineEventLogger(s3, 'lake', 'run-1', 'check-run', 'info')
+    pipeline_logger = PipelineEventLogger(s3, 'bucket', 'run-1', 'check-run', 'info')
 
     pipeline_logger.debug('null counts per column', null_counts={'id': 0})
 

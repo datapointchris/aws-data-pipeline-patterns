@@ -25,9 +25,9 @@ resource "aws_glue_job" "check_drop_headers" {
 
   default_arguments = {
     "--extra-py-files"         = "s3://${var.artifact_bucket}/${aws_s3_object.pipeline_event_logger_module.key}"
-    "--lake_bucket"            = var.lake_bucket
+    "--bucket"                 = var.bucket
     "--glue_database"          = aws_glue_catalog_database.pipeline.name
-    "--pipeline_events_bucket" = var.lake_bucket
+    "--pipeline_events_bucket" = var.bucket
   }
 }
 
@@ -50,7 +50,7 @@ data "aws_iam_policy_document" "check_drop_headers" {
   statement {
     sid       = "ReadManifest"
     actions   = ["s3:GetObject"]
-    resources = ["arn:aws:s3:::${var.lake_bucket}/pipeline_manifests/*"]
+    resources = ["arn:aws:s3:::${var.bucket}/pipeline_manifests/*"]
   }
 
   statement {

@@ -28,7 +28,7 @@ resource "aws_lambda_function" "notify_run_result" {
   environment {
     variables = {
       GLUE_DATABASE          = aws_glue_catalog_database.pipeline.name
-      PIPELINE_EVENTS_BUCKET = var.lake_bucket
+      PIPELINE_EVENTS_BUCKET = var.bucket
       RUN_RESULT_TOPIC_ARN   = aws_sns_topic.run_result.arn
     }
   }
@@ -58,7 +58,7 @@ data "aws_iam_policy_document" "notify_run_result" {
   statement {
     sid       = "ListRunEvents"
     actions   = ["s3:ListBucket"]
-    resources = ["arn:aws:s3:::${var.lake_bucket}"]
+    resources = ["arn:aws:s3:::${var.bucket}"]
     condition {
       test     = "StringLike"
       variable = "s3:prefix"
@@ -69,7 +69,7 @@ data "aws_iam_policy_document" "notify_run_result" {
   statement {
     sid       = "ReadRunEvents"
     actions   = ["s3:GetObject"]
-    resources = ["arn:aws:s3:::${var.lake_bucket}/pipeline_events/*"]
+    resources = ["arn:aws:s3:::${var.bucket}/pipeline_events/*"]
   }
 
   statement {

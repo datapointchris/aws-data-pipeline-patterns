@@ -14,7 +14,7 @@ variable "landing_bucket" {
   type        = string
 }
 
-variable "lake_bucket" {
+variable "bucket" {
   description = "Bucket holding the loaded tables, the run manifests, the scd2_load_stats table and the pipeline_events table."
   type        = string
 }

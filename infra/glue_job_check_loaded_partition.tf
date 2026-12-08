@@ -35,7 +35,7 @@ resource "aws_glue_job" "check_loaded_partition" {
       "s3://${var.artifact_bucket}/${aws_s3_object.dataframe_catalog_check_module.key}",
     ])
     "--glue_database"                    = aws_glue_catalog_database.pipeline.name
-    "--pipeline_events_bucket"           = var.lake_bucket
+    "--pipeline_events_bucket"           = var.bucket
     "--job-language"                     = "python"
     "--job-bookmark-option"              = "job-bookmark-disable"
     "--enable-continuous-cloudwatch-log" = "true"
@@ -61,7 +61,7 @@ data "aws_iam_policy_document" "check_loaded_partition" {
   statement {
     sid       = "ListLoadedPartition"
     actions   = ["s3:ListBucket"]
-    resources = ["arn:aws:s3:::${var.lake_bucket}"]
+    resources = ["arn:aws:s3:::${var.bucket}"]
     condition {
       test     = "StringLike"
       variable = "s3:prefix"
@@ -72,7 +72,7 @@ data "aws_iam_policy_document" "check_loaded_partition" {
   statement {
     sid       = "ReadLoadedPartition"
     actions   = ["s3:GetObject"]
-    resources = ["arn:aws:s3:::${var.lake_bucket}/vendor/*"]
+    resources = ["arn:aws:s3:::${var.bucket}/vendor/*"]
   }
 
   statement {

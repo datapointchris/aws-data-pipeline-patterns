@@ -13,14 +13,14 @@ SCHEMAS = pathlib.Path(__file__).parent.parent / 'schemas'
 
 
 def read_example_request(path):
-    return read_table_request(path, 'vendor_pipeline_dev', 'example-lake-dev')
+    return read_table_request(path, 'vendor_pipeline_dev', 'example-dev')
 
 
 @pytest.mark.parametrize('path', sorted(SCHEMAS.glob('*.yaml')), ids=lambda path: path.stem)
 def test_schema_file_is_a_glue_request_with_every_placeholder_filled(path):
     request = read_example_request(path)
     assert 'DATABASE' not in str(request)
-    assert 'LAKE_BUCKET' not in str(request)
+    assert 'BUCKET' not in str(request)
 
     glue = boto3.client('glue', region_name='us-east-1', aws_access_key_id='test', aws_secret_access_key='test')
     with Stubber(glue) as stub:

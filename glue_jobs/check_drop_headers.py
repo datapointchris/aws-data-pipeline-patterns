@@ -60,9 +60,7 @@ def header_problem(expected: list, actual: list) -> Optional[str]:
 
 def main() -> None:
     optional_arguments = [name for name in ('run_id', 'log_level') if f'--{name}' in sys.argv]
-    arguments = getResolvedOptions(
-        sys.argv, ['manifest_key', 'lake_bucket', 'glue_database', 'pipeline_events_bucket', *optional_arguments]
-    )
+    arguments = getResolvedOptions(sys.argv, ['manifest_key', 'bucket', 'glue_database', 'pipeline_events_bucket', *optional_arguments])
 
     s3 = boto3.client('s3')
     glue = boto3.client('glue')
@@ -77,7 +75,7 @@ def main() -> None:
 
 
 def check_drop_headers(s3, glue, pipeline_logger: PipelineEventLogger, arguments: dict) -> None:
-    manifest = json.loads(s3.get_object(Bucket=arguments['lake_bucket'], Key=arguments['manifest_key'])['Body'].read())
+    manifest = json.loads(s3.get_object(Bucket=arguments['bucket'], Key=arguments['manifest_key'])['Body'].read())
 
     bad_files = 0
     for table, keys in manifest['tables'].items():

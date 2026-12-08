@@ -27,8 +27,8 @@ resource "aws_lambda_function" "list_drop_files" {
   environment {
     variables = {
       LANDING_BUCKET         = var.landing_bucket
-      LAKE_BUCKET            = var.lake_bucket
-      PIPELINE_EVENTS_BUCKET = var.lake_bucket
+      BUCKET                 = var.bucket
+      PIPELINE_EVENTS_BUCKET = var.bucket
     }
   }
 }
@@ -68,7 +68,7 @@ data "aws_iam_policy_document" "list_drop_files" {
   statement {
     sid       = "WriteManifest"
     actions   = ["s3:PutObject"]
-    resources = ["arn:aws:s3:::${var.lake_bucket}/pipeline_manifests/*"]
+    resources = ["arn:aws:s3:::${var.bucket}/pipeline_manifests/*"]
   }
 }
 

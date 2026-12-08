@@ -37,7 +37,7 @@ resource "aws_glue_job" "compute_scd2_load_stats" {
     ])
     "--stats_database"                   = aws_glue_catalog_database.pipeline.name
     "--stats_table"                      = "scd2_load_stats"
-    "--pipeline_events_bucket"           = var.lake_bucket
+    "--pipeline_events_bucket"           = var.bucket
     "--job-language"                     = "python"
     "--job-bookmark-option"              = "job-bookmark-disable"
     "--enable-continuous-cloudwatch-log" = "true"
@@ -91,7 +91,7 @@ data "aws_iam_policy_document" "compute_scd2_load_stats" {
   statement {
     sid       = "AppendLoadStats"
     actions   = ["s3:PutObject"]
-    resources = ["arn:aws:s3:::${var.lake_bucket}/scd2_load_stats/*"]
+    resources = ["arn:aws:s3:::${var.bucket}/scd2_load_stats/*"]
   }
 }
 

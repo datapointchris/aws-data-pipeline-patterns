@@ -3,7 +3,7 @@
 aws_region         = "us-east-1"
 name_prefix        = "vendor-pipeline-dev"
 landing_bucket     = "example-vendor-landing-dev"
-lake_bucket        = "example-lake-dev"
+bucket             = "example-dev"
 artifact_bucket    = "example-artifacts-dev"
 scd2_source_bucket = "example-warehouse-dev"
 glue_database_name = "vendor_pipeline_dev"

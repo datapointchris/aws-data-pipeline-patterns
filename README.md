@@ -143,15 +143,15 @@ query without it reads every day since the range starts.
 
 Each table is one file: `schemas/<name>.yaml`. The file holds the request that Glue's
 `CreateTable` and `UpdateTable` calls take. Its columns, comments and storage read in one place.
-Glue receives exactly what the file says. `${DATABASE}` and `${LAKE_BUCKET}` stand for the
+Glue receives exactly what the file says. `${DATABASE}` and `${BUCKET}` stand for the
 environment's values. Athena fills `${event_date}` and `${load_date}` at query time, so they stay
 as written.
 
 `apply_glue_tables.py` makes the catalog match the files:
 
 ```bash
-uv run apply_glue_tables.py --database vendor_pipeline_dev --lake-bucket example-lake-dev --dry-run
-uv run apply_glue_tables.py --database vendor_pipeline_dev --lake-bucket example-lake-dev
+uv run apply_glue_tables.py --database vendor_pipeline_dev --bucket example-dev --dry-run
+uv run apply_glue_tables.py --database vendor_pipeline_dev --bucket example-dev
 ```
 
 - **When a table is missing from Glue, the command creates it.**
@@ -234,7 +234,7 @@ wait_for_drop_marker.handler
 
 ## The manifest fixes the run's file list
 
-`ListDropFiles` writes every `.csv.gz` key per table to `s3://<lake>/pipeline_manifests/<run_id>.json`.
+`ListDropFiles` writes every `.csv.gz` key per table to `s3://<bucket>/pipeline_manifests/<run_id>.json`.
 The header check and every table's load read that file. When a file lands after the listing, this
 run neither checks nor loads it. A file can never be loaded without its check.
 
