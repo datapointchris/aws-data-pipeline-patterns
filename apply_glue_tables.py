@@ -4,6 +4,9 @@
 # ///
 """Make each Glue table match its file in schemas/, creating it when it does not exist.
 
+A table whose file sets the parameter location_set_by_load: "true" keeps the Location that Glue
+holds, because its load moves the table to each new snapshot with point_table_at_snapshot.
+
 uv run apply_glue_tables.py --database <glue database> --bucket <bucket> [--dry-run]
 """
 
@@ -58,22 +61,26 @@ def main() -> None:
         request = read_table_request(path, arguments.database, arguments.bucket)
         wanted = request['TableInput']
         name = wanted['Name']
-        current = get_table_or_none(glue, request['DatabaseName'], name)
+        glue_table = get_table_or_none(glue, request['DatabaseName'], name)
 
-        if current is None:
+        if glue_table is None:
             print(f'{name}: create')
             if not arguments.dry_run:
                 glue.create_table(**request)
             continue
 
-        current = shaped_like(current, wanted)
+        if wanted.get('Parameters', {}).get('location_set_by_load') == 'true':
+            wanted['StorageDescriptor']['Location'] = glue_table['StorageDescriptor']['Location']
+
+        current = shaped_like(glue_table, wanted)
         if current == wanted:
             print(f'{name}: no changes')
             continue
 
         sys.stdout.writelines(difflib.unified_diff(as_yaml_lines(current), as_yaml_lines(wanted), f'{name} in Glue', str(path)))
         if not arguments.dry_run:
-            glue.update_table(**request)
+            # VersionId fails the update when a load moved the table after the read, rather than undoing the move.
+            glue.update_table(**request, VersionId=glue_table['VersionId'])
             print(f'{name}: updated')
 
 
