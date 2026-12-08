@@ -11,12 +11,14 @@ lambdas/                         one handler per file. the durable one is bundle
 glue_jobs/                       Glue scripts, plus dataframe_catalog_check.py, which two jobs share
 containers/load_gz_csv_table/    the Polars load. built from the repository root
 state_machines/                  ASL in JSONata, templated by infra/state_machine_<name>.tf
-infra/                           one file per table, job, Lambda, state machine and topic
+schemas/                         one Glue TableInput per table, applied by apply_glue_tables.py
+apply_glue_tables.py             makes each Glue table match its file in schemas/
+infra/                           one file per job, Lambda, state machine and topic
 tests/                           runs without AWS
 ```
 
-- A new table is a new `infra/glue_table_<name>.tf`. A vendor table also goes in `vendor_tables`
-  in `infra/locals.tf`.
+- A new table is a new `schemas/<name>.yaml`. A vendor table also goes in `vendor_tables` in
+  `infra/locals.tf`.
 - A new component creates its clients and its `PipelineEventLogger` in its handler or `main`, never
   at module level, and passes them down.
 - A component's Terraform holds its own role in its own file. Shared policies are in
@@ -28,8 +30,8 @@ tests/                           runs without AWS
 
 The README section named beside each one argues it.
 
-- No job role gets `glue:CreateTable`, `glue:UpdateTable` or `AWSGlueServiceRole`. See "Terraform
-  owns every table, and no job may create or change one".
+- No job role gets `glue:CreateTable`, `glue:UpdateTable` or `AWSGlueServiceRole`. See "`schemas/`
+  holds every table, and no job may create or change one".
 - The catalog is the only column list. No job keeps its own. See the same section.
 - No `Catch` for failure email. See "A failure emails from EventBridge, because no Catch sees every
   way a run ends".

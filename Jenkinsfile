@@ -1,6 +1,6 @@
-// Test, plan, apply, then push the load image, for one environment.
+// Test, plan, apply, apply the Glue tables, then push the load image, for one environment.
 //
-// The agent needs uv, Terraform, Docker and the AWS CLI, with credentials for the target account.
+// The agent needs uv, Terraform, Docker, jq and the AWS CLI, with credentials for the target account.
 // infra/<environment>.tfvars is copied from infra/terraform.tfvars.example and kept out of the
 // repository, in Jenkins' credentials or the agent's workspace.
 
@@ -39,14 +39,22 @@ pipeline {
               -backend-config="region=${params.AWS_REGION}"
           """
           sh "terraform plan -input=false -var-file=${params.ENVIRONMENT}.tfvars -var=image_tag=${env.GIT_COMMIT} -out=tfplan"
+          sh 'terraform show -json tfplan > tfplan.json'
         }
+        // The table diff prints beside the plan, so the prod approval covers both. The database and
+        // bucket come from the plan, because a first deploy has no outputs to read yet.
+        sh '''
+          uv run apply_glue_tables.py --dry-run \
+            --database "$(jq -r .planned_values.outputs.glue_database.value infra/tfplan.json)" \
+            --lake-bucket "$(jq -r .planned_values.outputs.lake_bucket.value infra/tfplan.json)"
+        '''
       }
     }
 
     stage('Approve') {
       when { expression { params.ENVIRONMENT == 'prod' } }
       steps {
-        input message: 'Apply this plan to prod?'
+        input message: 'Apply this plan and these table changes to prod?'
       }
     }
 
@@ -55,6 +63,18 @@ pipeline {
         dir('infra') {
           sh 'terraform apply -input=false tfplan'
         }
+      }
+    }
+
+    // The tables follow Terraform, which creates their database, and precede the image push, so a
+    // load never meets a table without its new columns.
+    stage('Apply tables') {
+      steps {
+        sh '''
+          uv run apply_glue_tables.py \
+            --database "$(jq -r .planned_values.outputs.glue_database.value infra/tfplan.json)" \
+            --lake-bucket "$(jq -r .planned_values.outputs.lake_bucket.value infra/tfplan.json)"
+        '''
       }
     }
 

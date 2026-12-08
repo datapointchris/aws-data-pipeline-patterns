@@ -1,0 +1,36 @@
+# The customers vendor table. The load-gz-csv-table container writes one load_date partition per run.
+#
+# These columns are the contract for the vendor's customers files. The check-drop-headers job and
+# the container both read them from the catalog and fail on any file whose header differs.
+#
+# apply_glue_tables.py fills ${DATABASE} and ${LAKE_BUCKET}. Athena fills ${load_date} at query time.
+
+DatabaseName: ${DATABASE}
+TableInput:
+  Name: customers
+  Description: "The vendor's customers, as delivered, one partition per load."
+  TableType: EXTERNAL_TABLE
+  PartitionKeys:
+    - {Name: load_date, Type: string}
+  StorageDescriptor:
+    Columns:
+      - {Name: customer_id, Type: string}
+      - {Name: full_name,   Type: string}
+      - {Name: email,       Type: string}
+      - {Name: postal_code, Type: string}
+      - {Name: signup_date, Type: string}
+    Location: s3://${LAKE_BUCKET}/vendor/customers/
+    InputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat
+    OutputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat
+    SerdeInfo:
+      SerializationLibrary: org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe
+  Parameters:
+    EXTERNAL: "TRUE"
+    classification: parquet
+    projection.enabled: "true"
+    projection.load_date.type: date
+    projection.load_date.format: yyyy-MM-dd
+    projection.load_date.range: "2026-01-01,NOW"
+    projection.load_date.interval: "1"
+    projection.load_date.interval.unit: DAYS
+    storage.location.template: s3://${LAKE_BUCKET}/vendor/customers/load_date=${load_date}/

@@ -1,6 +1,6 @@
 """Check a Spark DataFrame against its table in the Glue Catalog before writing to or trusting it.
 
-Terraform owns every table definition, and no job creates or alters a table. A job that writes or
+schemas/ holds every table definition, and no job creates or alters a table. A job that writes or
 reads Parquet therefore compares its DataFrame with the catalog first. Athena reads Parquet columns
 by name, so a missing or retyped column surfaces only when someone queries it. This check fails the
 job at the write instead.
@@ -34,5 +34,5 @@ def check_dataframe_matches_catalog(dataframe, glue, database: str, table: str) 
         f'  missing: {missing}\n'
         f'  extra:   {extra}\n'
         f'  retyped: {retyped}\n'
-        f'Change the table in infra/ and apply it first if the change is intended.'
+        f'If the change is intended, change schemas/{table}.yaml and run apply_glue_tables.py first.'
     )

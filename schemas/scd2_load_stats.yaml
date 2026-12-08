@@ -1,0 +1,33 @@
+# The scd2_load_stats table: one row per SCD2 table per load, appended by the compute-scd2-load-stats
+# Glue job in glue_jobs/compute_scd2_load_stats.py.
+#
+# The job compares its DataFrame with these columns before it writes, and fails on any difference.
+# A change here is applied before the job that writes the new shape is deployed.
+#
+# apply_glue_tables.py fills ${DATABASE} and ${LAKE_BUCKET}.
+
+DatabaseName: ${DATABASE}
+TableInput:
+  Name: scd2_load_stats
+  Description: "How each load changed an SCD2 table: keys new, changed, unchanged, deleted and reappeared."
+  TableType: EXTERNAL_TABLE
+  StorageDescriptor:
+    Columns:
+      - {Name: table_name,         Type: string,    Comment: "The SCD2 table the row describes, as database.table."}
+      - {Name: snapshot_date,      Type: date,      Comment: "The load the counts describe. Rows opened or closed on this date belong to it."}
+      - {Name: keys_new,           Type: bigint,    Comment: "Business keys opened by this load and never seen before."}
+      - {Name: keys_changed,       Type: bigint,    Comment: "Business keys whose open row this load closed and replaced."}
+      - {Name: keys_unchanged,     Type: bigint,    Comment: "Rows opened before this load and still open after it."}
+      - {Name: keys_deleted,       Type: bigint,    Comment: "Business keys whose open row this load closed with no replacement."}
+      - {Name: keys_reappeared,    Type: bigint,    Comment: "Business keys opened by this load after an earlier load had closed them."}
+      - {Name: current_rows_after, Type: bigint,    Comment: "Open rows once this load is applied."}
+      - {Name: history_rows_after, Type: bigint,    Comment: "Every row opened on or before this load, open or closed."}
+      - {Name: computed_ts,        Type: timestamp, Comment: "UTC time the job computed the row."}
+    Location: s3://${LAKE_BUCKET}/scd2_load_stats/
+    InputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat
+    OutputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat
+    SerdeInfo:
+      SerializationLibrary: org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe
+  Parameters:
+    EXTERNAL: "TRUE"
+    classification: parquet

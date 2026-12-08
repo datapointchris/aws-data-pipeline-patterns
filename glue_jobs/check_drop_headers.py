@@ -6,7 +6,8 @@ inflates without the rest of the file, and a 6 GB object costs the same as a 6 M
 Every file is checked, not one per table, because a vendor can change the header partway through
 a drop. Every mismatch is logged before the job fails, so one run reports every bad file.
 
-The catalog is the contract here. Terraform writes each table's columns, and this job reads them.
+The catalog is the contract here. apply_glue_tables.py writes each table's columns from schemas/,
+and this job reads them.
 A file whose header differs fails the run, and the table is never changed to match the file.
 
 Written for Python 3.9, because Glue Python shell jobs run 3.9.

@@ -4,7 +4,8 @@ Patterns for AWS data pipelines that can be followed from one id. It holds three
 
 - `PipelineEventLogger` writes every log line to stdout and to an Athena table keyed by `run_id`.
   It works the same from a Lambda, a Glue job and a container.
-- Terraform owns every Glue table, one file per table. No job can create or change one.
+- Every Glue table is one file in `schemas/`, and one command makes the catalog match the files.
+  No job can create or change a table.
 - A worked Step Functions pipeline uses both. It runs Lambda, a durable Lambda, a Glue Python shell
   job, a Glue Spark job, and an ECS task that loads gzipped CSV into Parquet with Polars.
 
@@ -14,9 +15,11 @@ lambdas/                         one file per Lambda, plus the durable Lambda's 
 glue_jobs/                       the Glue job scripts and the catalog check they share
 containers/load_gz_csv_table/    the Polars load, its Dockerfile and requirements
 state_machines/                  the three state machines' definitions, templated by infra/
-infra/                           Terraform: one file per table, job, Lambda and state machine
+schemas/                         one Glue table per file, in the shape of Glue's TableInput
+apply_glue_tables.py             makes each Glue table match its file in schemas/
+infra/                           Terraform: one file per job, Lambda and state machine
 tests/                           runs without AWS
-Jenkinsfile                      test, plan, apply, push the image
+Jenkinsfile                      test, plan, apply, apply the tables, push the image
 ```
 
 ## Every component carries the main execution's name as its run_id
@@ -80,7 +83,7 @@ INFO run_id=a1b2c3 table loaded {"rows": 1200, "table": "orders"}
 
 When a bucket is given, it also writes one JSON object to
 `s3://<bucket>/pipeline_events/event_date=<YYYY-MM-DD>/<run_id>/<event_id>.json`. The
-`pipeline_events` table in `infra/glue_table_pipeline_events.tf` reads those objects.
+`pipeline_events` table in `schemas/pipeline_events.yaml` reads those objects.
 
 - **Keyword arguments become the `attributes` column**, as one JSON string. An event can carry any
   field without a change to the table.
@@ -137,10 +140,31 @@ WHERE event_date >= '2026-12-01' AND message = 'table loaded';
 Always filter on `event_date`. Partition projection turns it into a list of S3 prefixes, so a
 query without it reads every day since the range starts.
 
-## Terraform owns every table, and no job may create or change one
+## `schemas/` holds every table, and no job may create or change one
 
-Each table is one file: `infra/glue_table_<name>.tf`. Its columns, its comments and its storage are
-read in one place. `prevent_destroy` stops a plan from dropping a table that holds data.
+Each table is one file: `schemas/<name>.yaml`. The file holds the request that Glue's
+`CreateTable` and `UpdateTable` calls take. Its columns, comments and storage read in one place.
+Glue receives exactly what the file says. `${DATABASE}` and `${LAKE_BUCKET}` stand for the
+environment's values. Athena fills `${event_date}` and `${load_date}` at query time, so they stay
+as written.
+
+`apply_glue_tables.py` makes the catalog match the files:
+
+```bash
+uv run apply_glue_tables.py --database vendor_pipeline_dev --lake-bucket example-lake-dev --dry-run
+uv run apply_glue_tables.py --database vendor_pipeline_dev --lake-bucket example-lake-dev
+```
+
+- **When a table is missing from Glue, the command creates it.**
+- **When a table differs from its file, the command prints the diff.** It then replaces the table
+  whole with `UpdateTable`. Glue archives each replaced version, and `aws glue get-table-versions`
+  lists them.
+- **The diff ignores fields that Glue adds itself**, such as `CreateTime` or `VersionId`.
+- **`--dry-run` prints the diffs and changes nothing.** It needs only `glue:GetTable`.
+- **Deleting a file leaves its table in Glue.** Dropping a table takes a deliberate `DROP TABLE`.
+
+In prod, the Jenkinsfile prints the table diff beside the Terraform plan, so the one approval covers
+both. The Jenkinsfile applies the tables after Terraform. Terraform creates their database.
 
 - **The catalog is the contract.** The header check, the Polars load and the partition check read
   the table's columns from Glue with `glue:GetTable`. None of them holds its own list.
@@ -152,10 +176,11 @@ read in one place. `prevent_destroy` stops a plan from dropping a table that hol
   `pipeline_events` projects `event_date`. No job adds a partition and no crawler runs. Spark ignores
   projection, so the Spark job reads a partition by its S3 path.
 - **A schema change is an apply before a deploy.** A file with a new header fails the header check
-  until the table carries the new column. Add it to the table's file and apply. The Jenkinsfile
-  applies before it pushes the image for the same reason.
+  until the table carries the new column. Add it to the table's file and run
+  `apply_glue_tables.py`. The Jenkinsfile applies the tables before it pushes the image for the
+  same reason.
 
-Adding a vendor table takes two edits. Write `infra/glue_table_<name>.tf`, then add the table to
+Adding a vendor table takes two edits. Write `schemas/<name>.yaml`, then add the table to
 `vendor_tables` in `infra/locals.tf`. The run's table list and the Map follow from that list.
 
 ## A failure emails from EventBridge, because no Catch sees every way a run ends
@@ -250,12 +275,12 @@ partition whole.
 shows how to start it. It checks its result against the catalog before writing, as the other jobs
 do.
 
-## Deploying runs the tests, plans, applies, then pushes the image
+## Deploying runs the tests, plans, applies, applies the tables, then pushes the image
 
 1. Copy `infra/terraform.tfvars.example` to `infra/<environment>.tfvars` and fill it in.
 2. Run the `Jenkinsfile`, or the same steps by hand: `task test`,
    `task build-wait-for-drop-marker-bundle`, the load image build, `terraform plan`,
-   `terraform apply`, and the image push.
+   `terraform apply`, `apply_glue_tables.py`, and the image push.
 3. Each address in `notification_emails` receives an SNS confirmation email. It receives nothing
    until it is confirmed.
 

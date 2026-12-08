@@ -3,7 +3,7 @@
 It runs on its own, outside the pipeline's state machines. Started without --run_id, its events
 carry a standalone-<uuid> run_id.
 
-The scd2_load_stats table is defined in infra/glue_table_scd2_load_stats.tf. The job checks its
+The scd2_load_stats table is defined in schemas/scd2_load_stats.yaml. The job checks its
 DataFrame against that definition before writing, and never creates or alters the table.
 """
 
