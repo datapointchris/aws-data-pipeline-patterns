@@ -205,8 +205,9 @@ for table in event['tables']:
   write-audit-publish pattern: the load writes, the checks audit, `CheckRun` publishes.
 - **A new column reaches `customers` on the next run, not at deploy.** The load that `customers`
   points at was written before the column existed.
-- **`CheckRun` is the one component that writes the catalog.** It holds `glue:CreateTable` and
-  `glue:UpdateTable` on the current tables only. `apply_glue_tables.py` never touches them.
+- **`CheckRun` is the one component that writes the catalog.** The pipeline's role allows
+  `glue:CreateTable` and `glue:UpdateTable` on the current tables only. `apply_glue_tables.py`
+  never touches them.
 
 ```sql
 -- the newest load that passed

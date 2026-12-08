@@ -17,7 +17,7 @@ resource "aws_s3_object" "compute_scd2_load_stats_script" {
 resource "aws_glue_job" "compute_scd2_load_stats" {
   name              = "${var.name_prefix}-compute-scd2-load-stats"
   description       = "Append one load's SCD2 change counts to the scd2_load_stats table."
-  role_arn          = aws_iam_role.compute_scd2_load_stats.arn
+  role_arn          = aws_iam_role.pipeline.arn
   glue_version      = "5.0"
   worker_type       = "G.1X"
   number_of_workers = 2
@@ -42,61 +42,4 @@ resource "aws_glue_job" "compute_scd2_load_stats" {
     "--job-bookmark-option"              = "job-bookmark-disable"
     "--enable-continuous-cloudwatch-log" = "true"
   }
-}
-
-resource "aws_iam_role" "compute_scd2_load_stats" {
-  name               = "${var.name_prefix}-compute-scd2-load-stats"
-  assume_role_policy = data.aws_iam_policy_document.glue_assume.json
-}
-
-resource "aws_iam_role_policy_attachment" "compute_scd2_load_stats_runtime" {
-  role       = aws_iam_role.compute_scd2_load_stats.name
-  policy_arn = aws_iam_policy.glue_job_runtime.arn
-}
-
-resource "aws_iam_role_policy_attachment" "compute_scd2_load_stats_pipeline_events" {
-  role       = aws_iam_role.compute_scd2_load_stats.name
-  policy_arn = aws_iam_policy.write_pipeline_events.arn
-}
-
-data "aws_iam_policy_document" "compute_scd2_load_stats" {
-  # The SCD2 tables live in other databases, so the job may read any table definition. It may
-  # change none.
-  statement {
-    sid = "ReadScd2TableDefinitions"
-    actions = [
-      "glue:GetDatabase",
-      "glue:GetTable",
-      "glue:GetPartitions",
-    ]
-    resources = [
-      "arn:aws:glue:${var.aws_region}:${local.account_id}:catalog",
-      "arn:aws:glue:${var.aws_region}:${local.account_id}:database/*",
-      "arn:aws:glue:${var.aws_region}:${local.account_id}:table/*/*",
-    ]
-  }
-
-  statement {
-    sid       = "ListScd2Data"
-    actions   = ["s3:ListBucket"]
-    resources = ["arn:aws:s3:::${var.scd2_source_bucket}"]
-  }
-
-  statement {
-    sid       = "ReadScd2Data"
-    actions   = ["s3:GetObject"]
-    resources = ["arn:aws:s3:::${var.scd2_source_bucket}/*"]
-  }
-
-  statement {
-    sid       = "AppendLoadStats"
-    actions   = ["s3:PutObject"]
-    resources = ["arn:aws:s3:::${var.bucket}/scd2_load_stats/*"]
-  }
-}
-
-resource "aws_iam_role_policy" "compute_scd2_load_stats" {
-  name   = "${var.name_prefix}-compute-scd2-load-stats"
-  role   = aws_iam_role.compute_scd2_load_stats.id
-  policy = data.aws_iam_policy_document.compute_scd2_load_stats.json
 }

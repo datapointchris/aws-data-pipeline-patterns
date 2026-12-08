@@ -25,8 +25,8 @@ resource "aws_ecs_task_definition" "load_gz_csv_table" {
   network_mode             = "awsvpc"
   cpu                      = var.load_task_cpu
   memory                   = var.load_task_memory
-  execution_role_arn       = aws_iam_role.load_gz_csv_table_execution.arn
-  task_role_arn            = aws_iam_role.load_gz_csv_table_task.arn
+  execution_role_arn       = aws_iam_role.pipeline.arn
+  task_role_arn            = aws_iam_role.pipeline.arn
 
   runtime_platform {
     operating_system_family = "LINUX"
@@ -60,80 +60,4 @@ resource "aws_ecs_task_definition" "load_gz_csv_table" {
       }
     }
   ])
-}
-
-
-# ---------------------------------------------------------------- execution role
-
-# ECS itself uses this role to pull the image and write the container's stdout to the log group.
-resource "aws_iam_role" "load_gz_csv_table_execution" {
-  name               = "${var.name_prefix}-load-gz-csv-table-execution"
-  assume_role_policy = data.aws_iam_policy_document.ecs_tasks_assume.json
-}
-
-resource "aws_iam_role_policy_attachment" "load_gz_csv_table_execution" {
-  role       = aws_iam_role.load_gz_csv_table_execution.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
-}
-
-
-# ---------------------------------------------------------------- task role
-
-# The container's own code runs with this role.
-resource "aws_iam_role" "load_gz_csv_table_task" {
-  name               = "${var.name_prefix}-load-gz-csv-table-task"
-  assume_role_policy = data.aws_iam_policy_document.ecs_tasks_assume.json
-}
-
-resource "aws_iam_role_policy_attachment" "load_gz_csv_table_task_pipeline_events" {
-  role       = aws_iam_role.load_gz_csv_table_task.name
-  policy_arn = aws_iam_policy.write_pipeline_events.arn
-}
-
-data "aws_iam_policy_document" "load_gz_csv_table_task" {
-  statement {
-    sid       = "ReadManifest"
-    actions   = ["s3:GetObject"]
-    resources = ["arn:aws:s3:::${var.bucket}/pipeline_manifests/*"]
-  }
-
-  statement {
-    sid       = "ReadVendorFiles"
-    actions   = ["s3:GetObject"]
-    resources = ["arn:aws:s3:::${var.landing_bucket}/vendor/*"]
-  }
-
-  statement {
-    sid       = "ListLoadedPartition"
-    actions   = ["s3:ListBucket"]
-    resources = ["arn:aws:s3:::${var.bucket}"]
-    condition {
-      test     = "StringLike"
-      variable = "s3:prefix"
-      values   = ["vendor/*"]
-    }
-  }
-
-  # Replacing a partition deletes its old files, then uploads the new ones.
-  statement {
-    sid = "ReplaceLoadedPartition"
-    actions = [
-      "s3:PutObject",
-      "s3:DeleteObject",
-      "s3:AbortMultipartUpload",
-    ]
-    resources = ["arn:aws:s3:::${var.bucket}/vendor/*"]
-  }
-
-  statement {
-    sid       = "ReadTableDefinition"
-    actions   = ["glue:GetTable"]
-    resources = local.glue_catalog_arns
-  }
-}
-
-resource "aws_iam_role_policy" "load_gz_csv_table_task" {
-  name   = "${var.name_prefix}-load-gz-csv-table-task"
-  role   = aws_iam_role.load_gz_csv_table_task.id
-  policy = data.aws_iam_policy_document.load_gz_csv_table_task.json
 }

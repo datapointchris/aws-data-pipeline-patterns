@@ -23,7 +23,7 @@ data "archive_file" "check_run" {
 resource "aws_lambda_function" "check_run" {
   function_name    = "${var.name_prefix}-check-run"
   description      = "Fail the run unless every table's load_date partition holds Parquet, then point each current table at it."
-  role             = aws_iam_role.check_run.arn
+  role             = aws_iam_role.pipeline.arn
   handler          = "check_run.handler"
   runtime          = "python3.13"
   filename         = data.archive_file.check_run.output_path
@@ -41,56 +41,4 @@ resource "aws_lambda_function" "check_run" {
 resource "aws_cloudwatch_log_group" "check_run" {
   name              = "/aws/lambda/${aws_lambda_function.check_run.function_name}"
   retention_in_days = var.log_retention_days
-}
-
-resource "aws_iam_role" "check_run" {
-  name               = "${var.name_prefix}-check-run"
-  assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
-}
-
-resource "aws_iam_role_policy_attachment" "check_run_logs" {
-  role       = aws_iam_role.check_run.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
-}
-
-resource "aws_iam_role_policy_attachment" "check_run_pipeline_events" {
-  role       = aws_iam_role.check_run.name
-  policy_arn = aws_iam_policy.write_pipeline_events.arn
-}
-
-data "aws_iam_policy_document" "check_run" {
-  statement {
-    sid       = "ReadTableLocations"
-    actions   = ["glue:GetTable"]
-    resources = local.glue_catalog_arns
-  }
-
-  statement {
-    sid     = "PointCurrentTables"
-    actions = ["glue:CreateTable", "glue:UpdateTable"]
-    resources = concat(
-      [
-        "arn:aws:glue:${var.aws_region}:${local.account_id}:catalog",
-        "arn:aws:glue:${var.aws_region}:${local.account_id}:database/${var.glue_database_name}",
-      ],
-      [for table in local.vendor_tables : "arn:aws:glue:${var.aws_region}:${local.account_id}:table/${var.glue_database_name}/${table}"],
-    )
-  }
-
-  statement {
-    sid       = "ListLoadedPartitions"
-    actions   = ["s3:ListBucket"]
-    resources = ["arn:aws:s3:::${var.bucket}"]
-    condition {
-      test     = "StringLike"
-      variable = "s3:prefix"
-      values   = ["vendor/*"]
-    }
-  }
-}
-
-resource "aws_iam_role_policy" "check_run" {
-  name   = "${var.name_prefix}-check-run"
-  role   = aws_iam_role.check_run.id
-  policy = data.aws_iam_policy_document.check_run.json
 }

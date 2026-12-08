@@ -17,7 +17,7 @@ data "archive_file" "list_drop_files" {
 resource "aws_lambda_function" "list_drop_files" {
   function_name    = "${var.name_prefix}-list-drop-files"
   description      = "List every vendor file the run loads, and write them to the run's manifest."
-  role             = aws_iam_role.list_drop_files.arn
+  role             = aws_iam_role.pipeline.arn
   handler          = "list_drop_files.handler"
   runtime          = "python3.13"
   filename         = data.archive_file.list_drop_files.output_path
@@ -36,44 +36,4 @@ resource "aws_lambda_function" "list_drop_files" {
 resource "aws_cloudwatch_log_group" "list_drop_files" {
   name              = "/aws/lambda/${aws_lambda_function.list_drop_files.function_name}"
   retention_in_days = var.log_retention_days
-}
-
-resource "aws_iam_role" "list_drop_files" {
-  name               = "${var.name_prefix}-list-drop-files"
-  assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
-}
-
-resource "aws_iam_role_policy_attachment" "list_drop_files_logs" {
-  role       = aws_iam_role.list_drop_files.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
-}
-
-resource "aws_iam_role_policy_attachment" "list_drop_files_pipeline_events" {
-  role       = aws_iam_role.list_drop_files.name
-  policy_arn = aws_iam_policy.write_pipeline_events.arn
-}
-
-data "aws_iam_policy_document" "list_drop_files" {
-  statement {
-    sid       = "ListVendorFiles"
-    actions   = ["s3:ListBucket"]
-    resources = ["arn:aws:s3:::${var.landing_bucket}"]
-    condition {
-      test     = "StringLike"
-      variable = "s3:prefix"
-      values   = ["vendor/*"]
-    }
-  }
-
-  statement {
-    sid       = "WriteManifest"
-    actions   = ["s3:PutObject"]
-    resources = ["arn:aws:s3:::${var.bucket}/pipeline_manifests/*"]
-  }
-}
-
-resource "aws_iam_role_policy" "list_drop_files" {
-  name   = "${var.name_prefix}-list-drop-files"
-  role   = aws_iam_role.list_drop_files.id
-  policy = data.aws_iam_policy_document.list_drop_files.json
 }

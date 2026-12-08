@@ -10,10 +10,4 @@ locals {
     "customers",
     "shipments",
   ]
-
-  glue_catalog_arns = [
-    "arn:aws:glue:${var.aws_region}:${local.account_id}:catalog",
-    "arn:aws:glue:${var.aws_region}:${local.account_id}:database/${var.glue_database_name}",
-    "arn:aws:glue:${var.aws_region}:${local.account_id}:table/${var.glue_database_name}/*",
-  ]
 }

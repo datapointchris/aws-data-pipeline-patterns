@@ -11,7 +11,7 @@ resource "aws_s3_object" "check_loaded_partition_script" {
 resource "aws_glue_job" "check_loaded_partition" {
   name              = "${var.name_prefix}-check-loaded-partition"
   description       = "Check one table's loaded partition against the Glue Catalog, and count its rows."
-  role_arn          = aws_iam_role.check_loaded_partition.arn
+  role_arn          = aws_iam_role.pipeline.arn
   glue_version      = "5.0"
   worker_type       = "G.1X"
   number_of_workers = 2
@@ -40,50 +40,4 @@ resource "aws_glue_job" "check_loaded_partition" {
     "--job-bookmark-option"              = "job-bookmark-disable"
     "--enable-continuous-cloudwatch-log" = "true"
   }
-}
-
-resource "aws_iam_role" "check_loaded_partition" {
-  name               = "${var.name_prefix}-check-loaded-partition"
-  assume_role_policy = data.aws_iam_policy_document.glue_assume.json
-}
-
-resource "aws_iam_role_policy_attachment" "check_loaded_partition_runtime" {
-  role       = aws_iam_role.check_loaded_partition.name
-  policy_arn = aws_iam_policy.glue_job_runtime.arn
-}
-
-resource "aws_iam_role_policy_attachment" "check_loaded_partition_pipeline_events" {
-  role       = aws_iam_role.check_loaded_partition.name
-  policy_arn = aws_iam_policy.write_pipeline_events.arn
-}
-
-data "aws_iam_policy_document" "check_loaded_partition" {
-  statement {
-    sid       = "ListLoadedPartition"
-    actions   = ["s3:ListBucket"]
-    resources = ["arn:aws:s3:::${var.bucket}"]
-    condition {
-      test     = "StringLike"
-      variable = "s3:prefix"
-      values   = ["vendor/*"]
-    }
-  }
-
-  statement {
-    sid       = "ReadLoadedPartition"
-    actions   = ["s3:GetObject"]
-    resources = ["arn:aws:s3:::${var.bucket}/vendor/*"]
-  }
-
-  statement {
-    sid       = "ReadTableDefinition"
-    actions   = ["glue:GetTable"]
-    resources = local.glue_catalog_arns
-  }
-}
-
-resource "aws_iam_role_policy" "check_loaded_partition" {
-  name   = "${var.name_prefix}-check-loaded-partition"
-  role   = aws_iam_role.check_loaded_partition.id
-  policy = data.aws_iam_policy_document.check_loaded_partition.json
 }

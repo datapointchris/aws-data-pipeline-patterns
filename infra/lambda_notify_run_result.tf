@@ -18,7 +18,7 @@ data "archive_file" "notify_run_result" {
 resource "aws_lambda_function" "notify_run_result" {
   function_name    = "${var.name_prefix}-notify-run-result"
   description      = "Record how a run ended, and email its warnings, errors and Athena query."
-  role             = aws_iam_role.notify_run_result.arn
+  role             = aws_iam_role.pipeline.arn
   handler          = "notify_run_result.handler"
   runtime          = "python3.13"
   filename         = data.archive_file.notify_run_result.output_path
@@ -37,50 +37,4 @@ resource "aws_lambda_function" "notify_run_result" {
 resource "aws_cloudwatch_log_group" "notify_run_result" {
   name              = "/aws/lambda/${aws_lambda_function.notify_run_result.function_name}"
   retention_in_days = var.log_retention_days
-}
-
-resource "aws_iam_role" "notify_run_result" {
-  name               = "${var.name_prefix}-notify-run-result"
-  assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
-}
-
-resource "aws_iam_role_policy_attachment" "notify_run_result_logs" {
-  role       = aws_iam_role.notify_run_result.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
-}
-
-resource "aws_iam_role_policy_attachment" "notify_run_result_pipeline_events" {
-  role       = aws_iam_role.notify_run_result.name
-  policy_arn = aws_iam_policy.write_pipeline_events.arn
-}
-
-data "aws_iam_policy_document" "notify_run_result" {
-  statement {
-    sid       = "ListRunEvents"
-    actions   = ["s3:ListBucket"]
-    resources = ["arn:aws:s3:::${var.bucket}"]
-    condition {
-      test     = "StringLike"
-      variable = "s3:prefix"
-      values   = ["pipeline_events/*"]
-    }
-  }
-
-  statement {
-    sid       = "ReadRunEvents"
-    actions   = ["s3:GetObject"]
-    resources = ["arn:aws:s3:::${var.bucket}/pipeline_events/*"]
-  }
-
-  statement {
-    sid       = "EmailRunResult"
-    actions   = ["sns:Publish"]
-    resources = [aws_sns_topic.run_result.arn]
-  }
-}
-
-resource "aws_iam_role_policy" "notify_run_result" {
-  name   = "${var.name_prefix}-notify-run-result"
-  role   = aws_iam_role.notify_run_result.id
-  policy = data.aws_iam_policy_document.notify_run_result.json
 }

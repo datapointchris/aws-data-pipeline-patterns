@@ -20,7 +20,7 @@ data "archive_file" "wait_for_drop_marker" {
 resource "aws_lambda_function" "wait_for_drop_marker" {
   function_name    = "${var.name_prefix}-wait-for-drop-marker"
   description      = "Wait for the vendor's drop marker, then return the ingest state machine's task token."
-  role             = aws_iam_role.wait_for_drop_marker.arn
+  role             = aws_iam_role.pipeline.arn
   handler          = "wait_for_drop_marker.handler"
   runtime          = "python3.13"
   filename         = data.archive_file.wait_for_drop_marker.output_path
@@ -53,55 +53,4 @@ resource "aws_lambda_alias" "wait_for_drop_marker_live" {
 resource "aws_cloudwatch_log_group" "wait_for_drop_marker" {
   name              = "/aws/lambda/${aws_lambda_function.wait_for_drop_marker.function_name}"
   retention_in_days = var.log_retention_days
-}
-
-resource "aws_iam_role" "wait_for_drop_marker" {
-  name               = "${var.name_prefix}-wait-for-drop-marker"
-  assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
-}
-
-resource "aws_iam_role_policy_attachment" "wait_for_drop_marker_logs" {
-  role       = aws_iam_role.wait_for_drop_marker.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
-}
-
-# lambda:CheckpointDurableExecution and lambda:GetDurableExecutionState, which every step and
-# wait calls.
-resource "aws_iam_role_policy_attachment" "wait_for_drop_marker_durable_execution" {
-  role       = aws_iam_role.wait_for_drop_marker.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicDurableExecutionRolePolicy"
-}
-
-resource "aws_iam_role_policy_attachment" "wait_for_drop_marker_pipeline_events" {
-  role       = aws_iam_role.wait_for_drop_marker.name
-  policy_arn = aws_iam_policy.write_pipeline_events.arn
-}
-
-data "aws_iam_policy_document" "wait_for_drop_marker" {
-  statement {
-    sid       = "CheckForDropMarker"
-    actions   = ["s3:ListBucket"]
-    resources = ["arn:aws:s3:::${var.landing_bucket}"]
-    condition {
-      test     = "StringLike"
-      variable = "s3:prefix"
-      values   = ["drop_complete/*"]
-    }
-  }
-
-  # A task token names the execution it belongs to, so these calls take no narrower resource.
-  statement {
-    sid = "ReturnTaskToken"
-    actions = [
-      "states:SendTaskSuccess",
-      "states:SendTaskFailure",
-    ]
-    resources = ["*"]
-  }
-}
-
-resource "aws_iam_role_policy" "wait_for_drop_marker" {
-  name   = "${var.name_prefix}-wait-for-drop-marker"
-  role   = aws_iam_role.wait_for_drop_marker.id
-  policy = data.aws_iam_policy_document.wait_for_drop_marker.json
 }

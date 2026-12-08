@@ -29,8 +29,8 @@ tests/                           runs without AWS
 - A new table is a new `schemas/<name>.yaml`, applied by `apply_glue_tables.py`. A vendor table is
   `schemas/<name>_snapshots.yaml` plus `<name>` in `vendor_tables` in `infra/locals.tf`. The
   `<name>` table is not in `schemas/`. `lambdas/check_run.py` creates and moves it.
-- A component's Terraform holds its own role in its own file. Shared policies are in
-  `infra/iam_shared_policies.tf`.
+- Every component runs as the one role in `infra/iam_role.tf`. A new permission is a statement in
+  its policy there.
 - Templated values in an `.asl.json` sit inside JSON strings, as `"{% ${name} %}"` or
   `$split('${name}', ',')`. The file then stays valid JSON for the `check-json` hook.
 
