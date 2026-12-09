@@ -31,18 +31,85 @@ def get_table_or_none(glue, database: str, name: str) -> dict | None:
         return None
 
 
-def shaped_like(current: Any, wanted: Any, key: str | None = None) -> Any:
-    """Keep only the fields the file sets, plus every key of a Parameters map, so Glue's own fields never differ."""
-    if isinstance(current, dict) and isinstance(wanted, dict):
-        extra_keys = [k for k in current if k not in wanted] if key == 'Parameters' else []
-        return {k: shaped_like(current.get(k), wanted.get(k), k) for k in [*wanted, *extra_keys]}
-    if isinstance(current, list) and isinstance(wanted, list):
-        return [shaped_like(c, w, key) for c, w in zip(current, wanted, strict=False)] + current[len(wanted) :]
-    return current
+def fields_the_file_sets(value_in_glue: Any, value_in_file: Any) -> Any:
+    """The part of value_in_glue that the file sets, so a field Glue adds itself never counts as a difference."""
+    if isinstance(value_in_glue, dict) and isinstance(value_in_file, dict):
+        return map_keys_the_file_sets(value_in_glue, value_in_file)
+    if isinstance(value_in_glue, list) and isinstance(value_in_file, list):
+        return list_items_the_file_sets(value_in_glue, value_in_file)
+    return value_in_glue
+
+
+def map_keys_the_file_sets(map_in_glue: dict, map_in_file: dict) -> dict:
+    kept = {}
+    for key, value_in_file in map_in_file.items():
+        value_in_glue = map_in_glue.get(key)
+        if key == 'Parameters':
+            kept[key] = every_parameter_in_glue(value_in_glue, value_in_file)
+        else:
+            kept[key] = fields_the_file_sets(value_in_glue, value_in_file)
+    return kept
+
+
+def every_parameter_in_glue(parameters_in_glue: dict | None, parameters_in_file: dict) -> dict | None:
+    """Keep a parameter set outside the file, so it shows as a difference. The file's parameters come first, in its order."""
+    if parameters_in_glue is None:
+        return None
+    kept = {}
+    for key in parameters_in_file:
+        kept[key] = parameters_in_glue.get(key)
+    for key, value in parameters_in_glue.items():
+        if key not in parameters_in_file:
+            kept[key] = value
+    return kept
+
+
+def list_items_the_file_sets(list_in_glue: list, list_in_file: list) -> list:
+    """Pair the items by position. An item past the end of the file's list stays whole, so an extra column shows."""
+    kept = []
+    for position, item_in_glue in enumerate(list_in_glue):
+        if position < len(list_in_file):
+            kept.append(fields_the_file_sets(item_in_glue, list_in_file[position]))
+        else:
+            kept.append(item_in_glue)
+    return kept
 
 
 def as_yaml_lines(value: Any) -> list[str]:
     return yaml.safe_dump(value, sort_keys=False, width=200).splitlines(keepends=True)
+
+
+def print_table_diff(table_in_glue: dict, table_in_file: dict, name: str, path: pathlib.Path) -> None:
+    diff_lines = difflib.unified_diff(
+        as_yaml_lines(table_in_glue),
+        as_yaml_lines(table_in_file),
+        fromfile=f'{name} in Glue',
+        tofile=str(path),
+    )
+    sys.stdout.writelines(diff_lines)
+
+
+def apply_table(glue, path: pathlib.Path, database: str, bucket: str, dry_run: bool) -> None:
+    table_request = read_table_request(path, database, bucket)
+    table_in_file = table_request['TableInput']
+    name = table_in_file['Name']
+    table_in_glue = get_table_or_none(glue, table_request['DatabaseName'], name)
+
+    if table_in_glue is None:
+        print(f'{name}: create')
+        if not dry_run:
+            glue.create_table(**table_request)
+        return
+
+    glue_fields_the_file_sets = fields_the_file_sets(table_in_glue, table_in_file)
+    if glue_fields_the_file_sets == table_in_file:
+        print(f'{name}: no changes')
+        return
+
+    print_table_diff(glue_fields_the_file_sets, table_in_file, name, path)
+    if not dry_run:
+        glue.update_table(**table_request)
+        print(f'{name}: updated')
 
 
 def main() -> None:
@@ -55,26 +122,7 @@ def main() -> None:
 
     glue = boto3.client('glue')
     for path in sorted(arguments.schemas.glob('*.yaml')):
-        request = read_table_request(path, arguments.database, arguments.bucket)
-        wanted = request['TableInput']
-        name = wanted['Name']
-        current = get_table_or_none(glue, request['DatabaseName'], name)
-
-        if current is None:
-            print(f'{name}: create')
-            if not arguments.dry_run:
-                glue.create_table(**request)
-            continue
-
-        current = shaped_like(current, wanted)
-        if current == wanted:
-            print(f'{name}: no changes')
-            continue
-
-        sys.stdout.writelines(difflib.unified_diff(as_yaml_lines(current), as_yaml_lines(wanted), f'{name} in Glue', str(path)))
-        if not arguments.dry_run:
-            glue.update_table(**request)
-            print(f'{name}: updated')
+        apply_table(glue, path, arguments.database, arguments.bucket, arguments.dry_run)
 
 
 if __name__ == '__main__':

@@ -6,8 +6,8 @@ import boto3
 import pytest
 from botocore.stub import Stubber
 
+from apply_glue_tables import fields_the_file_sets
 from apply_glue_tables import read_table_request
-from apply_glue_tables import shaped_like
 
 SCHEMAS = pathlib.Path(__file__).parent.parent / 'schemas'
 
@@ -31,11 +31,11 @@ def test_schema_file_is_a_glue_request_with_every_placeholder_filled(path):
 
 
 def test_only_what_the_file_sets_counts_as_a_difference():
-    wanted = read_example_request(SCHEMAS / 'pipeline_events.yaml')['TableInput']
-    in_glue = copy.deepcopy(wanted)
-    in_glue.update(DatabaseName='vendor_pipeline_dev', CreateTime=dt.datetime(2026, 12, 1), VersionId='3')
-    in_glue['StorageDescriptor'].update(Compressed=False, NumberOfBuckets=-1, Parameters={})
-    assert shaped_like(in_glue, wanted) == wanted
+    table_in_file = read_example_request(SCHEMAS / 'pipeline_events.yaml')['TableInput']
+    table_in_glue = copy.deepcopy(table_in_file)
+    table_in_glue.update(DatabaseName='vendor_pipeline_dev', CreateTime=dt.datetime(2026, 12, 1), VersionId='3')
+    table_in_glue['StorageDescriptor'].update(Compressed=False, NumberOfBuckets=-1, Parameters={})
+    assert fields_the_file_sets(table_in_glue, table_in_file) == table_in_file
 
-    in_glue['Parameters']['set.outside.the.file'] = 'x'
-    assert shaped_like(in_glue, wanted) != wanted
+    table_in_glue['Parameters']['set.outside.the.file'] = 'x'
+    assert fields_the_file_sets(table_in_glue, table_in_file) != table_in_file
