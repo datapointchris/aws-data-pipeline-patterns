@@ -161,7 +161,13 @@ uv run apply_glue_tables.py --database vendor_pipeline_dev --bucket example-dev
 - **When a table differs from its file, the command prints the diff.** It then replaces the table
   whole with `UpdateTable`. Glue archives each replaced version, and `aws glue get-table-versions`
   lists them.
-- **The diff ignores fields that Glue adds itself**, such as `CreateTime` or `VersionId`.
+- **The diff ignores the fields that only Glue writes**, such as `CreateTime` or `VersionId`.
+  botocore's `Table` shape lists them as the fields that `TableInput` lacks. Every other field
+  counts, including one set by hand, such as `Owner`.
+- **Each file states the values that Glue stores by default.** When a request leaves out `Retention`
+  or the `StorageDescriptor` fields `Compressed`, `NumberOfBuckets`, `SortColumns` and
+  `StoredAsSubDirectories`, Glue stores `0`, `false`, `0`, `[]` and `false`. A file without them
+  would differ from Glue on every run.
 - **`--dry-run` prints the diffs and changes nothing.** It needs only `glue:GetTable`.
 - **Deleting a file leaves its table in Glue.** Dropping a table takes a deliberate `DROP TABLE`.
 

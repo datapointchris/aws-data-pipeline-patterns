@@ -13,12 +13,14 @@
 # PIPELINE_EVENTS_SCHEMA_VERSION in pipeline_event_logger.py.
 #
 # apply_glue_tables.py fills ${DATABASE} and ${BUCKET}. Athena fills ${event_date} at query time.
+# Retention and the storage fields after SerdeInfo are the values Glue stores by default, stated so the file matches Glue.
 
 DatabaseName: ${DATABASE}
 TableInput:
   Name: pipeline_events
   Description: "Every event the pipeline's Lambdas, Glue jobs and containers logged, keyed by run_id."
   TableType: EXTERNAL_TABLE
+  Retention: 0
   PartitionKeys:
     - {Name: event_date, Type: string, Comment: "UTC date the event was logged, as YYYY-MM-DD."}
   StorageDescriptor:
@@ -38,6 +40,10 @@ TableInput:
     OutputFormat: org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat
     SerdeInfo:
       SerializationLibrary: org.openx.data.jsonserde.JsonSerDe
+    Compressed: false
+    NumberOfBuckets: 0
+    SortColumns: []
+    StoredAsSubDirectories: false
   Parameters:
     EXTERNAL: "TRUE"
     classification: json

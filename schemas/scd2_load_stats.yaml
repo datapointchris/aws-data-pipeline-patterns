@@ -5,12 +5,14 @@
 # A change here is applied before the job that writes the new shape is deployed.
 #
 # apply_glue_tables.py fills ${DATABASE} and ${BUCKET}.
+# Retention and the storage fields after SerdeInfo are the values Glue stores by default, stated so the file matches Glue.
 
 DatabaseName: ${DATABASE}
 TableInput:
   Name: scd2_load_stats
   Description: "How each load changed an SCD2 table: keys new, changed, unchanged, deleted and reappeared."
   TableType: EXTERNAL_TABLE
+  Retention: 0
   StorageDescriptor:
     Columns:
       - {Name: table_name,         Type: string,    Comment: "The SCD2 table the row describes, as database.table."}
@@ -28,6 +30,10 @@ TableInput:
     OutputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat
     SerdeInfo:
       SerializationLibrary: org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe
+    Compressed: false
+    NumberOfBuckets: 0
+    SortColumns: []
+    StoredAsSubDirectories: false
   Parameters:
     EXTERNAL: "TRUE"
     classification: parquet
