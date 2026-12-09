@@ -8,12 +8,14 @@
 # the container both read them from the catalog and fail on any file whose header differs.
 #
 # apply_glue_tables.py fills ${DATABASE} and ${BUCKET}. Athena fills ${load_date} at query time.
+# Retention and the storage fields after SerdeInfo are the values Glue stores by default, stated so the file matches Glue.
 
 DatabaseName: ${DATABASE}
 TableInput:
   Name: shipments_snapshots
   Description: "Every load of the vendor's shipments, as delivered, one partition per load."
   TableType: EXTERNAL_TABLE
+  Retention: 0
   PartitionKeys:
     - {Name: load_date, Type: string}
   StorageDescriptor:
@@ -28,6 +30,10 @@ TableInput:
     OutputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat
     SerdeInfo:
       SerializationLibrary: org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe
+    Compressed: false
+    NumberOfBuckets: 0
+    SortColumns: []
+    StoredAsSubDirectories: false
   Parameters:
     EXTERNAL: "TRUE"
     classification: parquet

@@ -9,12 +9,14 @@
 # Every column is a string, so a value like N/A or a leading zero survives the load.
 #
 # apply_glue_tables.py fills ${DATABASE} and ${BUCKET}. Athena fills ${load_date} at query time.
+# Retention and the storage fields after SerdeInfo are the values Glue stores by default, stated so the file matches Glue.
 
 DatabaseName: ${DATABASE}
 TableInput:
   Name: orders_snapshots
   Description: "Every load of the vendor's orders, as delivered, one partition per load."
   TableType: EXTERNAL_TABLE
+  Retention: 0
   PartitionKeys:
     - {Name: load_date, Type: string}
   StorageDescriptor:
@@ -29,6 +31,10 @@ TableInput:
     OutputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat
     SerdeInfo:
       SerializationLibrary: org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe
+    Compressed: false
+    NumberOfBuckets: 0
+    SortColumns: []
+    StoredAsSubDirectories: false
   Parameters:
     EXTERNAL: "TRUE"
     classification: parquet
