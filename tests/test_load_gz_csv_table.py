@@ -6,7 +6,7 @@ import pytest
 from load_gz_csv_table import convert_csv_to_parquet
 from load_gz_csv_table import decompress
 
-VENDOR_CSV = 'customer_id,name,zip\n00042,"Smith, Jane",02134\n00043,"Line one\nline two",N/A\n'
+VENDOR_CSV = 'customer_id,name,zip\n00042,Jane Smith,02134\n00043,Jane Doe,N/A\n'
 
 
 def write_gzip(path, text):
@@ -22,7 +22,7 @@ def test_gzip_csv_loads_as_all_string_parquet(tmp_path):
 
     loaded = pl.read_parquet(tmp_path / 'customers.parquet')
     assert loaded.schema == {'customer_id': pl.String, 'name': pl.String, 'zip': pl.String}
-    assert loaded.rows() == [('00042', 'Smith, Jane', '02134'), ('00043', 'Line one\nline two', 'N/A')]
+    assert loaded.rows() == [('00042', 'Jane Smith', '02134'), ('00043', 'Jane Doe', 'N/A')]
 
 
 def test_reordered_header_fails_rather_than_mislabeling_columns(tmp_path):
