@@ -184,9 +184,9 @@ both. The Jenkinsfile applies the tables after Terraform. Terraform creates thei
   `apply_glue_tables.py`. The Jenkinsfile applies the tables before it pushes the image for the
   same reason.
 
-Adding a vendor table takes two edits. Write `schemas/<name>_snapshots.yaml`, then add `<name>` to
-`vendor_tables` in `infra/locals.tf`. The run's table list, the Map, and `CheckRun`'s permission to
-create the `<name>` table follow from that list.
+Adding a vendor table is one file: `schemas/<name>_snapshots.yaml`. `vendor_tables` in
+`infra/locals.tf` reads its names from those files. The run's table list, the Map, and `CheckRun`'s
+permission to create the `<name>` table follow from that list.
 
 ## Each vendor table is `<table>_snapshots`, and `<table>` points at the newest run that passed
 

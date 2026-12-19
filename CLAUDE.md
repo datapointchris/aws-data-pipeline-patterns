@@ -27,7 +27,7 @@ tests/                           runs without AWS
 ```
 
 - A new table is a new `schemas/<name>.yaml`, applied by `apply_glue_tables.py`. A vendor table is
-  `schemas/<name>_snapshots.yaml` plus `<name>` in `vendor_tables` in `infra/locals.tf`. The
+  `schemas/<name>_snapshots.yaml` alone. `vendor_tables` in `infra/locals.tf` reads it. The
   `<name>` table is not in `schemas/`. `lambdas/check_run.py` creates and moves it.
 - Every component runs as the one role in `infra/iam_role.tf`. A new permission is a statement in
   its policy there.
