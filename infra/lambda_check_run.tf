@@ -10,13 +10,12 @@ data "archive_file" "check_run" {
     content  = file("${path.module}/../lambdas/check_run.py")
     filename = "check_run.py"
   }
-  source {
-    content  = file("${path.module}/../pipeline_event_logger.py")
-    filename = "pipeline_event_logger.py"
-  }
-  source {
-    content  = file("${path.module}/../glue_table_location.py")
-    filename = "glue_table_location.py"
+  dynamic "source" {
+    for_each = local.shared_modules
+    content {
+      content  = file("${local.shared_modules_dir}/${source.value}")
+      filename = source.value
+    }
   }
 }
 

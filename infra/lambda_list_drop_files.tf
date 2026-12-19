@@ -8,9 +8,12 @@ data "archive_file" "list_drop_files" {
     content  = file("${path.module}/../lambdas/list_drop_files.py")
     filename = "list_drop_files.py"
   }
-  source {
-    content  = file("${path.module}/../pipeline_event_logger.py")
-    filename = "pipeline_event_logger.py"
+  dynamic "source" {
+    for_each = local.shared_modules
+    content {
+      content  = file("${local.shared_modules_dir}/${source.value}")
+      filename = source.value
+    }
   }
 }
 

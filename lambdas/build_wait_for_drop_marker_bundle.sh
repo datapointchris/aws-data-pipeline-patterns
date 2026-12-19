@@ -21,6 +21,6 @@ uv pip install \
   --requirement "$repo_root/lambdas/wait_for_drop_marker_requirements.txt"
 
 cp "$repo_root/lambdas/wait_for_drop_marker.py" "$bundle_dir/"
-cp "$repo_root/pipeline_event_logger.py" "$bundle_dir/"
+cp "$repo_root"/shared/*.py "$bundle_dir/"
 
 echo "built $bundle_dir"

@@ -14,8 +14,9 @@ review and remove.
 ## Where a change goes
 
 ```text
-pipeline_event_logger.py         the logger. Python 3.9, because the Glue Python shell job imports it
-glue_table_location.py           points <table> at the newest load of <table>_snapshots. check_run imports it
+shared/                          modules every package takes whole. a new one is a new file here
+  pipeline_event_logger.py       the logger. Python 3.9, because the Glue Python shell job imports it
+  glue_table_location.py         points <table> at the newest load of <table>_snapshots. check_run imports it
 lambdas/                         one handler per file. the durable one is bundled by its script
 glue_jobs/                       Glue scripts, plus dataframe_catalog_check.py, which two jobs share
 containers/load_gz_csv_table/    the Polars load. built from the repository root
@@ -36,7 +37,7 @@ tests/                           runs without AWS
 
 ## Python versions
 
-`pipeline_event_logger.py` and `glue_jobs/check_drop_headers.py` run on Python 3.9. Ruff checks them
+`shared/pipeline_event_logger.py` and `glue_jobs/check_drop_headers.py` run on Python 3.9. Ruff checks them
 at 3.9 through `per-file-target-version`. To run the logger's tests there:
 
 ```bash

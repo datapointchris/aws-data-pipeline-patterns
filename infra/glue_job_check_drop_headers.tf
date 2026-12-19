@@ -24,7 +24,7 @@ resource "aws_glue_job" "check_drop_headers" {
   }
 
   default_arguments = {
-    "--extra-py-files"         = "s3://${var.artifact_bucket}/${aws_s3_object.pipeline_event_logger_module.key}"
+    "--extra-py-files"         = join(",", local.shared_module_uris)
     "--bucket"                 = var.bucket
     "--glue_database"          = aws_glue_catalog_database.pipeline.name
     "--pipeline_events_bucket" = var.bucket

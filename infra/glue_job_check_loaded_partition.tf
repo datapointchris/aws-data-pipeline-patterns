@@ -30,10 +30,9 @@ resource "aws_glue_job" "check_loaded_partition" {
   }
 
   default_arguments = {
-    "--extra-py-files" = join(",", [
-      "s3://${var.artifact_bucket}/${aws_s3_object.pipeline_event_logger_module.key}",
+    "--extra-py-files" = join(",", concat(local.shared_module_uris, [
       "s3://${var.artifact_bucket}/${aws_s3_object.dataframe_catalog_check_module.key}",
-    ])
+    ]))
     "--glue_database"                    = aws_glue_catalog_database.pipeline.name
     "--pipeline_events_bucket"           = var.bucket
     "--job-language"                     = "python"

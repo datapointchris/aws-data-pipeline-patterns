@@ -1,4 +1,4 @@
-# Build from the repository root, so the image can copy the shared logger:
+# Build from the repository root, so the image can copy the modules in shared/:
 #
 #   docker build -f containers/load_gz_csv_table/Dockerfile -t load-gz-csv-table .
 
@@ -12,7 +12,7 @@ WORKDIR /app
 COPY containers/load_gz_csv_table/requirements.txt .
 RUN pip install --no-cache-dir --requirement requirements.txt
 
-COPY pipeline_event_logger.py .
+COPY shared/ .
 COPY containers/load_gz_csv_table/load_gz_csv_table.py .
 
 USER nobody

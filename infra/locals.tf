@@ -9,4 +9,9 @@ locals {
     for schema_file in fileset("${path.module}/../schemas", "*_snapshots.yaml") :
     trimsuffix(schema_file, "_snapshots.yaml")
   ]
+
+  # The Python modules in shared/. Every Lambda archive and every Glue job takes them all, as do
+  # the durable Lambda's bundle script and the load container, so a new module is one new file.
+  shared_modules_dir = "${path.module}/../shared"
+  shared_modules     = fileset(local.shared_modules_dir, "*.py")
 }

@@ -8,9 +8,12 @@ data "archive_file" "record_run_start" {
     content  = file("${path.module}/../lambdas/record_run_start.py")
     filename = "record_run_start.py"
   }
-  source {
-    content  = file("${path.module}/../pipeline_event_logger.py")
-    filename = "pipeline_event_logger.py"
+  dynamic "source" {
+    for_each = local.shared_modules
+    content {
+      content  = file("${local.shared_modules_dir}/${source.value}")
+      filename = source.value
+    }
   }
 }
 
