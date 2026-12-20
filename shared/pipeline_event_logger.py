@@ -33,6 +33,11 @@ leaves it alone, because older objects read the new column as null."""
 PIPELINE_EVENTS_PREFIX = 'pipeline_events'
 
 
+def run_events_prefix(event_date: dt.date, run_id: str) -> str:
+    """The key prefix holding one run's events of one day, which the logger writes and a reader lists."""
+    return f'{PIPELINE_EVENTS_PREFIX}/event_date={event_date.isoformat()}/{run_id}/'
+
+
 class PipelineEventLogger:
     """Write each event to stdout, and to the pipeline_events table when a bucket is given.
 
@@ -101,7 +106,7 @@ class PipelineEventLogger:
             'exception_type': type(exception).__name__ if exception is not None else None,
             'exception_location': exception_location(exception) if exception is not None else None,
         }
-        key = f'{PIPELINE_EVENTS_PREFIX}/event_date={event_ts:%Y-%m-%d}/{self.run_id}/{event["event_id"]}.json'
+        key = f'{run_events_prefix(event_ts.date(), self.run_id)}{event["event_id"]}.json'
         try:
             self.s3.put_object(Bucket=self.bucket, Key=key, Body=json.dumps(event).encode('utf-8'), ContentType='application/json')
         except Exception:

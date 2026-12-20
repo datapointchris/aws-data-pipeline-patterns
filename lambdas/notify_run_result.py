@@ -17,8 +17,8 @@ import os
 
 import boto3
 
-from pipeline_event_logger import PIPELINE_EVENTS_PREFIX
 from pipeline_event_logger import PipelineEventLogger
+from pipeline_event_logger import run_events_prefix
 
 MAX_PROBLEMS_IN_EMAIL = 50
 
@@ -51,8 +51,7 @@ def read_run_events(s3, bucket: str, run_id: str, started_date: dt.date) -> list
     event_date = started_date
     today = dt.datetime.now(dt.UTC).date()
     while event_date <= today:
-        prefix = f'{PIPELINE_EVENTS_PREFIX}/event_date={event_date.isoformat()}/{run_id}/'
-        for page in s3.get_paginator('list_objects_v2').paginate(Bucket=bucket, Prefix=prefix):
+        for page in s3.get_paginator('list_objects_v2').paginate(Bucket=bucket, Prefix=run_events_prefix(event_date, run_id)):
             for item in page.get('Contents', []):
                 events.append(json.loads(s3.get_object(Bucket=bucket, Key=item['Key'])['Body'].read()))
         event_date += dt.timedelta(days=1)
