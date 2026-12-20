@@ -1,7 +1,6 @@
 {
-  "Comment": "One vendor load, end to end. The execution's name is the run_id that every child execution, job and event carries. TimeoutSeconds must cover infra's drop_wait_hours plus every table's load. A run that hits it ends TIMED_OUT, and the EventBridge rule emails it.",
+  "Comment": "One vendor load, end to end. The execution's name is the run_id that every child execution, job and event carries. infra/state_machine_main.tf sets TimeoutSeconds from drop_wait_hours.",
   "QueryLanguage": "JSONata",
-  "TimeoutSeconds": 86400,
   "StartAt": "RecordRunStart",
   "States": {
     "RecordRunStart": {

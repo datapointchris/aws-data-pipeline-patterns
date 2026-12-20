@@ -8,14 +8,19 @@ resource "aws_sfn_state_machine" "main" {
   name     = "${var.name_prefix}-main"
   role_arn = aws_iam_role.pipeline.arn
 
-  definition = templatefile("${path.module}/../state_machines/main.asl.json", {
-    record_run_start_arn         = aws_lambda_function.record_run_start.arn
-    check_run_arn                = aws_lambda_function.check_run.arn
-    notify_run_result_arn        = aws_lambda_function.notify_run_result.arn
-    ingest_state_machine_arn     = aws_sfn_state_machine.ingest.arn
-    load_table_state_machine_arn = aws_sfn_state_machine.load_table.arn
-    max_concurrent_tables        = var.max_concurrent_tables
-  })
+  # The top-level TimeoutSeconds takes a number, never a JSONata string. So it is set here, and
+  # main.asl.json stays valid JSON.
+  definition = jsonencode(merge(
+    jsondecode(templatefile("${path.module}/../state_machines/main.asl.json", {
+      record_run_start_arn         = aws_lambda_function.record_run_start.arn
+      check_run_arn                = aws_lambda_function.check_run.arn
+      notify_run_result_arn        = aws_lambda_function.notify_run_result.arn
+      ingest_state_machine_arn     = aws_sfn_state_machine.ingest.arn
+      load_table_state_machine_arn = aws_sfn_state_machine.load_table.arn
+      max_concurrent_tables        = var.max_concurrent_tables
+    })),
+    { TimeoutSeconds = local.main_timeout_seconds },
+  ))
 
   logging_configuration {
     log_destination        = "${aws_cloudwatch_log_group.main_state_machine.arn}:*"

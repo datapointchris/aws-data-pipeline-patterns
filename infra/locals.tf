@@ -18,4 +18,14 @@ locals {
   # The Python every Lambda runs. lambda_and_container_python_version holds it, and the durable
   # Lambda's bundle script and the load container's image read the same file.
   lambda_runtime = "python${trimspace(file("${path.module}/../lambda_and_container_python_version"))}"
+
+  # The wait-for-drop-marker Lambda checks for drop_wait_hours. Its durable execution and the
+  # ingest state machine's task each allow one hour more, so the Lambda fails with its own reason
+  # first.
+  drop_wait_timeout_seconds = (var.drop_wait_hours + 1) * 3600
+
+  # A main execution covers the drop wait plus every table's load. A run past it ends TIMED_OUT,
+  # and the EventBridge rule emails it. At the default drop_wait_hours of 12, this is 24 hours.
+  load_budget_seconds  = 11 * 3600
+  main_timeout_seconds = local.drop_wait_timeout_seconds + local.load_budget_seconds
 }

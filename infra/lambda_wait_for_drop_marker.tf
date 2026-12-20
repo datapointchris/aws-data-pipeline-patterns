@@ -31,7 +31,7 @@ resource "aws_lambda_function" "wait_for_drop_marker" {
   timeout = 60
 
   durable_config {
-    execution_timeout = (var.drop_wait_hours + 1) * 3600
+    execution_timeout = local.drop_wait_timeout_seconds
     retention_period  = 7
   }
 

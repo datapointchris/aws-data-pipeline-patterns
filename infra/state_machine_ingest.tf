@@ -8,8 +8,7 @@ resource "aws_sfn_state_machine" "ingest" {
     wait_for_drop_marker_alias_arn = aws_lambda_alias.wait_for_drop_marker_live.arn
     list_drop_files_arn            = aws_lambda_function.list_drop_files.arn
     check_drop_headers_job_name    = aws_glue_job.check_drop_headers.name
-    # One hour past the Lambda's own wait, so the Lambda fails the task with its reason first.
-    drop_wait_timeout_seconds = (var.drop_wait_hours + 1) * 3600
+    drop_wait_timeout_seconds      = local.drop_wait_timeout_seconds
   })
 
   logging_configuration {
