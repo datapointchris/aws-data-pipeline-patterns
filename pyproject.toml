@@ -23,8 +23,8 @@ dev = [
 [tool.ruff]
 line-length = 140
 extend-exclude = ["*.md"]
-# The Glue Python shell job runs Python 3.9, and so does the logger it imports.
-per-file-target-version = { "shared/pipeline_event_logger.py" = "py39", "glue_jobs/check_drop_headers.py" = "py39" }
+# The Glue Python shell job runs Python 3.9, and so do the two shared modules it imports.
+per-file-target-version = { "shared/pipeline_event_logger.py" = "py39", "shared/glue_table_location.py" = "py39", "glue_jobs/check_drop_headers.py" = "py39" }
 
 [tool.ruff.lint]
 select = [

@@ -199,11 +199,11 @@ load's folder.
 ```python
 # lambdas/check_run.py, once every table's partition holds Parquet
 for table in event['tables']:
-    point_current_table_at_load(glue, database, f'{table}_snapshots', table, event['load_date'])
+    point_current_table_at_load(glue, database, table, event['load_date'])
 
 # shared/glue_table_location.py
 #   copy customers_snapshots' columns, formats and SerDe, and leave out its partition projection
-#   Location = s3://<bucket>/vendor/customers/load_date=<load_date>/
+#   Location = customers_snapshots' storage.location.template, filled with load_date
 #   create customers on the first run, update it with VersionId after
 ```
 

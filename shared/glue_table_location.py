@@ -1,8 +1,14 @@
-"""Point a table, such as customers, at the newest load of its snapshots table, such as customers_snapshots.
+"""Name a vendor table's snapshots table, find one load's folder in it, and point the current table there.
 
-The snapshots table is defined in schemas/ and holds every load, one load_date partition each. The
-current table is not in schemas/. Each load creates or updates it here from the snapshots table's
-definition, so its columns come from that one file, and its Location is the newest load's folder.
+The snapshots table, such as customers_snapshots, is defined in schemas/ and holds every load, one
+load_date partition each. Its storage.location.template parameter is where that file declares the
+partition's folder, and every reader here fills that template rather than rebuilding the path.
+
+The current table, such as customers, is not in schemas/. Each load creates or updates it here from
+the snapshots table's definition, so its columns come from that one file, and its Location is the
+newest load's folder.
+
+Written for Python 3.9, because the Glue Python shell job imports it.
 """
 
 from typing import Any
@@ -11,17 +17,27 @@ PARTITION_PROJECTION_PARAMETERS = ('projection.', 'storage.location.template')
 """Parameters that describe the snapshots table's partitions. The current table has no partitions."""
 
 
-def point_current_table_at_load(glue: Any, database: str, snapshots_table: str, current_table: str, load_date: str) -> None:
-    """Create or update current_table with snapshots_table's columns, at its load_date=<load_date>/ folder.
+def snapshots_table_name(table: str) -> str:
+    """The table holding every load of a vendor table, as schemas/<table>_snapshots.yaml names it."""
+    return f'{table}_snapshots'
+
+
+def load_partition_location(snapshots_table: dict, load_date: str) -> str:
+    """The s3:// folder of one load, from the Glue table's own storage.location.template."""
+    return snapshots_table['Parameters']['storage.location.template'].replace('${load_date}', load_date)
+
+
+def point_current_table_at_load(glue: Any, database: str, table: str, load_date: str) -> None:
+    """Create or update table with its snapshots table's columns, at the load_date partition's folder.
 
     The update passes the current table's VersionId, so it fails with ConcurrentModificationException
     when anything changed the table after the read, rather than overwriting that change.
     """
-    snapshots = glue.get_table(DatabaseName=database, Name=snapshots_table)['Table']
+    snapshots = glue.get_table(DatabaseName=database, Name=snapshots_table_name(table))['Table']
     storage = dict(snapshots['StorageDescriptor'])
-    storage['Location'] = f'{storage["Location"].rstrip("/")}/load_date={load_date}/'
+    storage['Location'] = load_partition_location(snapshots, load_date)
     current_input = {
-        'Name': current_table,
+        'Name': table,
         'TableType': 'EXTERNAL_TABLE',
         'StorageDescriptor': storage,
         'Parameters': {
@@ -29,7 +45,7 @@ def point_current_table_at_load(glue: Any, database: str, snapshots_table: str, 
         },
     }
     try:
-        current = glue.get_table(DatabaseName=database, Name=current_table)['Table']
+        current = glue.get_table(DatabaseName=database, Name=table)['Table']
     except glue.exceptions.EntityNotFoundException:
         glue.create_table(DatabaseName=database, TableInput=current_input)
         return

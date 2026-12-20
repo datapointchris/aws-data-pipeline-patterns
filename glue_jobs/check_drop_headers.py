@@ -22,6 +22,7 @@ from typing import Optional
 import boto3
 from awsglue.utils import getResolvedOptions
 
+from glue_table_location import snapshots_table_name
 from pipeline_event_logger import PipelineEventLogger
 
 HEADER_BYTES = 64 * 1024
@@ -79,7 +80,7 @@ def check_drop_headers(s3, glue, pipeline_logger: PipelineEventLogger, arguments
 
     bad_files = 0
     for table, keys in manifest['tables'].items():
-        expected = catalog_columns(glue, arguments['glue_database'], f'{table}_snapshots')
+        expected = catalog_columns(glue, arguments['glue_database'], snapshots_table_name(table))
         for key in keys:
             problem = header_problem(expected, read_header(s3, manifest['landing_bucket'], key))
             if problem is not None:

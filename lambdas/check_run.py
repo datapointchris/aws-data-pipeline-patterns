@@ -10,14 +10,15 @@ import os
 
 import boto3
 
+from glue_table_location import load_partition_location
 from glue_table_location import point_current_table_at_load
+from glue_table_location import snapshots_table_name
 from pipeline_event_logger import PipelineEventLogger
 
 
 def partition_parquet_objects(s3, glue, database: str, table: str, load_date: str) -> list:
-    location = glue.get_table(DatabaseName=database, Name=table)['Table']['StorageDescriptor']['Location']
-    bucket, _, table_prefix = location[len('s3://') :].partition('/')
-    partition_prefix = f'{table_prefix.rstrip("/")}/load_date={load_date}/'
+    snapshots = glue.get_table(DatabaseName=database, Name=snapshots_table_name(table))['Table']
+    bucket, _, partition_prefix = load_partition_location(snapshots, load_date)[len('s3://') :].partition('/')
     objects: list[dict] = []
     for page in s3.get_paginator('list_objects_v2').paginate(Bucket=bucket, Prefix=partition_prefix):
         objects.extend(item for item in page.get('Contents', []) if item['Key'].endswith('.parquet'))
@@ -47,7 +48,7 @@ def check_run(s3, glue, pipeline_logger: PipelineEventLogger, event: dict) -> di
     database = os.environ['GLUE_DATABASE']
     tables_without_parquet = []
     for table in event['tables']:
-        objects = partition_parquet_objects(s3, glue, database, f'{table}_snapshots', event['load_date'])
+        objects = partition_parquet_objects(s3, glue, database, table, event['load_date'])
         pipeline_logger.info('table partition checked', table=table, files=len(objects), bytes=sum(item['Size'] for item in objects))
         if not objects:
             tables_without_parquet.append(table)
@@ -56,6 +57,6 @@ def check_run(s3, glue, pipeline_logger: PipelineEventLogger, event: dict) -> di
         raise ValueError(f'No Parquet in load_date={event["load_date"]} for: {", ".join(tables_without_parquet)}')
 
     for table in event['tables']:
-        point_current_table_at_load(glue, database, f'{table}_snapshots', table, event['load_date'])
+        point_current_table_at_load(glue, database, table, event['load_date'])
         pipeline_logger.info('current table pointed at the load', table=table, load_date=event['load_date'])
     return {'tables_checked': len(event['tables'])}

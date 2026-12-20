@@ -28,19 +28,22 @@ import tempfile
 import boto3
 import polars as pl
 
+from glue_table_location import load_partition_location
+from glue_table_location import snapshots_table_name
 from pipeline_event_logger import PipelineEventLogger
 
 DECOMPRESS_CHUNK_BYTES = 16 * 1024 * 1024
 
 
-def catalog_table(glue, database: str, table: str) -> dict:
-    """Read the table's location and data columns, and check it is partitioned by load_date."""
-    definition = glue.get_table(DatabaseName=database, Name=table)['Table']
+def catalog_table(glue, database: str, table: str, load_date: str) -> dict:
+    """Read the snapshots table's load_date folder and data columns, and check it is partitioned by load_date."""
+    snapshots_table = snapshots_table_name(table)
+    definition = glue.get_table(DatabaseName=database, Name=snapshots_table)['Table']
     partition_keys = [key['Name'] for key in definition.get('PartitionKeys', [])]
     if partition_keys != ['load_date']:
-        raise ValueError(f'{database}.{table} is partitioned by {partition_keys}, and this job writes load_date partitions')
+        raise ValueError(f'{database}.{snapshots_table} is partitioned by {partition_keys}, and this job writes load_date partitions')
     return {
-        'location': definition['StorageDescriptor']['Location'],
+        'partition_location': load_partition_location(definition, load_date),
         'columns': [column['Name'] for column in definition['StorageDescriptor']['Columns']],
     }
 
@@ -96,7 +99,7 @@ def load_table(s3, glue, pipeline_logger: PipelineEventLogger) -> None:
     load_date = os.environ['LOAD_DATE']
     manifest = json.loads(s3.get_object(Bucket=os.environ['BUCKET'], Key=os.environ['MANIFEST_KEY'])['Body'].read())
     keys = manifest['tables'][table]
-    definition = catalog_table(glue, os.environ['GLUE_DATABASE'], f'{table}_snapshots')
+    definition = catalog_table(glue, os.environ['GLUE_DATABASE'], table, load_date)
     pipeline_logger.info('load started', table=table, load_date=load_date, files=len(keys))
 
     work_dir = pathlib.Path(tempfile.mkdtemp())
@@ -116,8 +119,7 @@ def load_table(s3, glue, pipeline_logger: PipelineEventLogger) -> None:
         pipeline_logger.debug('file converted', table=table, key=key, parquet_bytes=parquet_path.stat().st_size)
 
     rows = pl.scan_parquet(parquet_paths).select(pl.len()).collect().item()
-    bucket, _, table_prefix = definition['location'][len('s3://') :].partition('/')
-    partition_prefix = f'{table_prefix.rstrip("/")}/load_date={load_date}/'
+    bucket, _, partition_prefix = definition['partition_location'][len('s3://') :].partition('/')
     replace_partition(s3, bucket, partition_prefix, parquet_paths)
     pipeline_logger.info('table loaded', table=table, load_date=load_date, files=len(parquet_paths), rows=rows)
 

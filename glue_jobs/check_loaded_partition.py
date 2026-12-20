@@ -16,6 +16,8 @@ from pyspark.sql import SparkSession
 from pyspark.sql import functions as sf
 
 from dataframe_catalog_check import check_dataframe_matches_catalog
+from glue_table_location import load_partition_location
+from glue_table_location import snapshots_table_name
 from pipeline_event_logger import PipelineEventLogger
 
 
@@ -37,9 +39,9 @@ def main() -> None:
 
 def check_loaded_partition(spark: SparkSession, glue, pipeline_logger: PipelineEventLogger, arguments: dict) -> None:
     table = arguments['table']
-    snapshots_table = f'{table}_snapshots'
-    location = glue.get_table(DatabaseName=arguments['glue_database'], Name=snapshots_table)['Table']['StorageDescriptor']['Location']
-    partition_path = f'{location.rstrip("/")}/load_date={arguments["load_date"]}/'
+    snapshots_table = snapshots_table_name(table)
+    snapshots = glue.get_table(DatabaseName=arguments['glue_database'], Name=snapshots_table)['Table']
+    partition_path = load_partition_location(snapshots, arguments['load_date'])
 
     partition = spark.read.parquet(partition_path)
     check_dataframe_matches_catalog(partition, glue, arguments['glue_database'], snapshots_table)
