@@ -130,6 +130,13 @@ data "aws_iam_policy_document" "pipeline" {
     resources = [aws_sns_topic.run_result.arn]
   }
 
+  # SNS encrypts each published message under the topic's key, on the publisher's own grant.
+  statement {
+    sid       = "EncryptRunResult"
+    actions   = ["kms:GenerateDataKey", "kms:Decrypt"]
+    resources = [aws_kms_key.run_result.arn]
+  }
+
   # A task token names the execution it belongs to, and log delivery takes no resource-level
   # permission, so these calls take "*".
   statement {
