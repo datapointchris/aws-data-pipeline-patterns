@@ -2,7 +2,7 @@
 # SNS sends each address a confirmation email. An address receives nothing until it is confirmed.
 
 # A customer managed key encrypts the topic at rest and rotates yearly. Its default key policy lets
-# IAM grant it, so the pipeline role's EmailRunResult statement names the key beside sns:Publish.
+# IAM grant it, so the pipeline role's EncryptRunResult statement grants the key beside sns:Publish.
 resource "aws_kms_key" "run_result" {
   description         = "Encrypts the ${var.name_prefix}-run-result SNS topic at rest"
   enable_key_rotation = true
