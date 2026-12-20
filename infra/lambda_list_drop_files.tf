@@ -22,7 +22,7 @@ resource "aws_lambda_function" "list_drop_files" {
   description      = "List every vendor file the run loads, and write them to the run's manifest."
   role             = aws_iam_role.pipeline.arn
   handler          = "list_drop_files.handler"
-  runtime          = "python3.13"
+  runtime          = local.lambda_runtime
   filename         = data.archive_file.list_drop_files.output_path
   source_code_hash = data.archive_file.list_drop_files.output_base64sha256
   timeout          = 120

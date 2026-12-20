@@ -14,4 +14,8 @@ locals {
   # the durable Lambda's bundle script and the load container, so a new module is one new file.
   shared_modules_dir = "${path.module}/../shared"
   shared_modules     = fileset(local.shared_modules_dir, "*.py")
+
+  # The Python every Lambda runs. lambda_and_container_python_version holds it, and the durable
+  # Lambda's bundle script and the load container's image read the same file.
+  lambda_runtime = "python${trimspace(file("${path.module}/../lambda_and_container_python_version"))}"
 }

@@ -24,7 +24,7 @@ resource "aws_lambda_function" "check_run" {
   description      = "Fail the run unless every table's load_date partition holds Parquet, then point each current table at it."
   role             = aws_iam_role.pipeline.arn
   handler          = "check_run.handler"
-  runtime          = "python3.13"
+  runtime          = local.lambda_runtime
   filename         = data.archive_file.check_run.output_path
   source_code_hash = data.archive_file.check_run.output_base64sha256
   timeout          = 60

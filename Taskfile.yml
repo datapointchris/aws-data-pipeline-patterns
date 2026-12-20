@@ -47,4 +47,4 @@ tasks:
   build-load-image:
     desc: Build the load-gz-csv-table image from the repository root
     cmds:
-      - docker build -f containers/load_gz_csv_table/Dockerfile -t load-gz-csv-table:{{.IMAGE_TAG | default "local"}} .
+      - docker build -f containers/load_gz_csv_table/Dockerfile --build-arg PYTHON_VERSION="$(cat lambda_and_container_python_version)" -t load-gz-csv-table:{{.IMAGE_TAG | default "local"}} .

@@ -15,7 +15,7 @@ mkdir -p "$bundle_dir"
 uv pip install \
   --quiet \
   --target "$bundle_dir" \
-  --python-version 3.13 \
+  --python-version "$(cat "$repo_root/lambda_and_container_python_version")" \
   --python-platform x86_64-manylinux2014 \
   --only-binary :all: \
   --requirement "$repo_root/lambdas/wait_for_drop_marker_requirements.txt"

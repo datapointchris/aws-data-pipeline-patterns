@@ -22,7 +22,7 @@ resource "aws_lambda_function" "wait_for_drop_marker" {
   description      = "Wait for the vendor's drop marker, then return the ingest state machine's task token."
   role             = aws_iam_role.pipeline.arn
   handler          = "wait_for_drop_marker.handler"
-  runtime          = "python3.13"
+  runtime          = local.lambda_runtime
   filename         = data.archive_file.wait_for_drop_marker.output_path
   source_code_hash = data.archive_file.wait_for_drop_marker.output_base64sha256
   publish          = true

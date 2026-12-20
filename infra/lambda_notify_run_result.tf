@@ -23,7 +23,7 @@ resource "aws_lambda_function" "notify_run_result" {
   description      = "Record how a run ended, and email its warnings, errors and Athena query."
   role             = aws_iam_role.pipeline.arn
   handler          = "notify_run_result.handler"
-  runtime          = "python3.13"
+  runtime          = local.lambda_runtime
   filename         = data.archive_file.notify_run_result.output_path
   source_code_hash = data.archive_file.notify_run_result.output_base64sha256
   timeout          = 120

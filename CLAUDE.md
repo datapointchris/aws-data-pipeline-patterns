@@ -44,7 +44,9 @@ at 3.9 through `per-file-target-version`. To run the logger's tests there:
 uv run --no-project --python 3.9 --with pytest python -m pytest -p no:cacheprovider tests/test_pipeline_event_logger.py
 ```
 
-The Glue Spark jobs run Glue 5.0's Python 3.11. The Lambdas and the container run 3.13.
+The Glue Spark jobs run Glue 5.0's Python 3.11. The Lambdas and the container run the version in
+`lambda_and_container_python_version`. Every Lambda's runtime, the durable Lambda's bundle and the
+container's base image read that file, so a version change is that one line.
 
 ## Tests
 

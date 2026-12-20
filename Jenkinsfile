@@ -25,7 +25,7 @@ pipeline {
     stage('Build') {
       steps {
         sh './lambdas/build_wait_for_drop_marker_bundle.sh'
-        sh "docker build -f containers/load_gz_csv_table/Dockerfile -t load-gz-csv-table:${env.GIT_COMMIT} ."
+        sh "docker build -f containers/load_gz_csv_table/Dockerfile --build-arg PYTHON_VERSION=\"\$(cat lambda_and_container_python_version)\" -t load-gz-csv-table:${env.GIT_COMMIT} ."
       }
     }
 

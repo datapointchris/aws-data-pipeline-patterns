@@ -22,7 +22,7 @@ resource "aws_lambda_function" "record_run_start" {
   description      = "Settle a run's run_id, load_date, log_level and tables, and log that it started."
   role             = aws_iam_role.pipeline.arn
   handler          = "record_run_start.handler"
-  runtime          = "python3.13"
+  runtime          = local.lambda_runtime
   filename         = data.archive_file.record_run_start.output_path
   source_code_hash = data.archive_file.record_run_start.output_base64sha256
   timeout          = 30
