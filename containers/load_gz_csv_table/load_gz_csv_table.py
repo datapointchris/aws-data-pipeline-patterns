@@ -28,6 +28,7 @@ import tempfile
 import boto3
 import polars as pl
 
+from csv_header_catalog_comparison import header_problem
 from glue_table_location import load_partition_location
 from glue_table_location import snapshots_table_name
 from pipeline_event_logger import PipelineEventLogger
@@ -61,9 +62,9 @@ def convert_csv_to_parquet(csv_path: pathlib.Path, parquet_path: pathlib.Path, e
     load with every column mislabeled, and nothing would fail.
     """
     csv_scan = pl.scan_csv(csv_path, infer_schema=False)
-    columns = csv_scan.collect_schema().names()
-    if columns != expected_columns:
-        raise ValueError(f'{csv_path.name} has the header {columns}, and the catalog says {expected_columns}')
+    problem = header_problem(expected_columns, csv_scan.collect_schema().names())
+    if problem is not None:
+        raise ValueError(f'the header of {csv_path.name} does not match the catalog: {problem}')
     csv_scan.sink_parquet(parquet_path, compression='zstd')
 
 

@@ -14,6 +14,7 @@ Patterns for AWS data pipelines that can be followed from one id. It holds three
 shared/                          modules every Lambda, Glue job and the container is packaged with
   pipeline_event_logger.py       the logger every component imports
   glue_table_location.py         points a current table at the newest load of its snapshots table
+  csv_header_catalog_comparison.py  the one header comparison, for the header check and the load
 lambdas/                         one file per Lambda, plus the durable Lambda's bundle script
 glue_jobs/                       the Glue job scripts and the catalog check they share
 containers/load_gz_csv_table/    the Polars load, its Dockerfile and requirements

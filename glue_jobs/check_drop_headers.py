@@ -17,11 +17,11 @@ import csv
 import json
 import sys
 import zlib
-from typing import Optional
 
 import boto3
 from awsglue.utils import getResolvedOptions
 
+from csv_header_catalog_comparison import header_problem
 from glue_table_location import snapshots_table_name
 from pipeline_event_logger import PipelineEventLogger
 
@@ -45,18 +45,7 @@ def read_header(s3, bucket: str, key: str) -> list:
     if newline == -1:
         raise ValueError(f'{key} has no newline in its first {HEADER_BYTES} bytes once inflated. Raise HEADER_BYTES.')
     line = inflated[:newline].rstrip(b'\r').decode('utf-8').lstrip('﻿')
-    return [name.strip() for name in next(csv.reader([line]))]
-
-
-def header_problem(expected: list, actual: list) -> Optional[str]:
-    """Describe how a file's header differs from the catalog, or return None when they match."""
-    if actual == expected:
-        return None
-    missing = [column for column in expected if column not in actual]
-    extra = [column for column in actual if column not in expected]
-    if missing or extra:
-        return f'missing {missing}, extra {extra}'
-    return f'the same columns in another order: {actual}'
+    return next(csv.reader([line]))
 
 
 def main() -> None:

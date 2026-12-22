@@ -28,7 +28,7 @@ def test_gzip_csv_loads_as_all_string_parquet(tmp_path):
 def test_reordered_header_fails_rather_than_mislabeling_columns(tmp_path):
     (tmp_path / 'customers.csv').write_text('name,customer_id,zip\n"Smith, Jane",00042,02134\n')
 
-    with pytest.raises(ValueError, match='has the header'):
+    with pytest.raises(ValueError):
         convert_csv_to_parquet(tmp_path / 'customers.csv', tmp_path / 'customers.parquet', ['customer_id', 'name', 'zip'])
 
     assert not (tmp_path / 'customers.parquet').exists()
