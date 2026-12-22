@@ -7,6 +7,9 @@
 pipeline {
   agent any
 
+  // Jenkins puts each parameter in the environment of every sh step. A step that reads one is
+  // single-quoted, so the shell expands the value as data. A Groovy "${params...}" would paste it in
+  // as shell code.
   parameters {
     choice(name: 'ENVIRONMENT', choices: ['dev', 'prod'], description: 'Which environment to deploy.')
     string(name: 'STATE_BUCKET', description: 'The S3 bucket holding Terraform state for this account.')
@@ -32,13 +35,13 @@ pipeline {
     stage('Plan') {
       steps {
         dir('infra') {
-          sh """
+          sh '''
             terraform init -input=false \
-              -backend-config="bucket=${params.STATE_BUCKET}" \
-              -backend-config="key=aws-data-pipeline-patterns/${params.ENVIRONMENT}.tfstate" \
-              -backend-config="region=${params.AWS_REGION}"
-          """
-          sh "terraform plan -input=false -var-file=${params.ENVIRONMENT}.tfvars -var=image_tag=${env.GIT_COMMIT} -out=tfplan"
+              -backend-config="bucket=$STATE_BUCKET" \
+              -backend-config="key=aws-data-pipeline-patterns/$ENVIRONMENT.tfstate" \
+              -backend-config="region=$AWS_REGION"
+          '''
+          sh 'terraform plan -input=false -var-file="$ENVIRONMENT.tfvars" -var="image_tag=$GIT_COMMIT" -out=tfplan'
           sh 'terraform show -json tfplan > tfplan.json'
         }
         // The table diff prints beside the plan, so the prod approval covers both. The database and
@@ -83,13 +86,12 @@ pipeline {
     // that minute fails to pull its image. Runs are scheduled, so deploy outside their window.
     stage('Push image') {
       steps {
-        script {
-          def repositoryUrl = sh(script: 'terraform -chdir=infra output -raw load_gz_csv_table_repository_url', returnStdout: true).trim()
-          def registry = repositoryUrl.split('/')[0]
-          sh "aws ecr get-login-password --region ${params.AWS_REGION} | docker login --username AWS --password-stdin ${registry}"
-          sh "docker tag load-gz-csv-table:${env.GIT_COMMIT} ${repositoryUrl}:${env.GIT_COMMIT}"
-          sh "docker push ${repositoryUrl}:${env.GIT_COMMIT}"
-        }
+        sh '''
+          repository_url="$(terraform -chdir=infra output -raw load_gz_csv_table_repository_url)"
+          aws ecr get-login-password --region="$AWS_REGION" | docker login --username AWS --password-stdin "${repository_url%%/*}"
+          docker tag "load-gz-csv-table:$GIT_COMMIT" "$repository_url:$GIT_COMMIT"
+          docker push "$repository_url:$GIT_COMMIT"
+        '''
       }
     }
   }
