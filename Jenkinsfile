@@ -83,7 +83,8 @@ pipeline {
 
     // Apply runs first because it creates the ECR repository on the first deploy. Until this stage
     // finishes, the new task definition names a tag that is not pushed yet, and a load started in
-    // that minute fails to pull its image. Runs are scheduled, so deploy outside their window.
+    // that minute fails to pull its image. Nothing here holds a run back until the push, so deploy
+    // when no run is in progress or due to start.
     stage('Push image') {
       steps {
         sh '''
