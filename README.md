@@ -338,8 +338,10 @@ task lint     # ruff, mypy, terraform fmt and validate
 ```
 
 The tests cover the logger's record and its fail-open paths, the Polars load on a small gzipped
-CSV, and when the durable wait stops. The Glue jobs import `awsglue`. Only Glue provides it, so no
-test imports the jobs.
+CSV and its refusal of a reordered header, and when the durable wait stops. Each file in
+`schemas/` is read with its `DATABASE` and `BUCKET` placeholders filled. botocore's model of Glue
+then checks the result as a `CreateTable` and an `UpdateTable` request. The Glue jobs import
+`awsglue`. Only Glue provides it, so no test imports the jobs.
 
 ## What this leaves out
 
