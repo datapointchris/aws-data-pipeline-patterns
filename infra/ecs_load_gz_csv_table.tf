@@ -1,6 +1,12 @@
 # The per-table state machine's first step: containers/load_gz_csv_table runs as one Fargate task
 # per table. Jenkins builds the image and pushes it to this repository, tagged with the commit.
 
+locals {
+  # The container's name in the task definition. The load_table state machine's override names
+  # the container by it, so it reaches that file through templatefile.
+  load_gz_csv_table_container_name = "load-gz-csv-table"
+}
+
 resource "aws_ecr_repository" "load_gz_csv_table" {
   name                 = "${var.name_prefix}/load-gz-csv-table"
   image_tag_mutability = "IMMUTABLE"
@@ -42,7 +48,7 @@ resource "aws_ecs_task_definition" "load_gz_csv_table" {
   # machine passes them as container overrides. The values set here are the same for every run.
   container_definitions = jsonencode([
     {
-      name      = "load-gz-csv-table"
+      name      = local.load_gz_csv_table_container_name
       image     = "${aws_ecr_repository.load_gz_csv_table.repository_url}:${var.image_tag}"
       essential = true
       environment = [

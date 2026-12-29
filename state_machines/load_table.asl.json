@@ -21,7 +21,7 @@
         "Overrides": {
           "ContainerOverrides": [
             {
-              "Name": "load-gz-csv-table",
+              "Name": "${container_name}",
               "Environment": [
                 { "Name": "RUN_ID", "Value": "{% $states.input.run_id %}" },
                 { "Name": "LOG_LEVEL", "Value": "{% $states.input.log_level %}" },

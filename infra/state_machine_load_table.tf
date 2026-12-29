@@ -7,6 +7,7 @@ resource "aws_sfn_state_machine" "load_table" {
   definition = templatefile("${path.module}/../state_machines/load_table.asl.json", {
     cluster_arn                     = aws_ecs_cluster.pipeline.arn
     task_definition_arn             = aws_ecs_task_definition.load_gz_csv_table.arn
+    container_name                  = local.load_gz_csv_table_container_name
     subnet_ids                      = join(",", var.subnet_ids)
     security_group_ids              = join(",", var.security_group_ids)
     check_loaded_partition_job_name = aws_glue_job.check_loaded_partition.name
