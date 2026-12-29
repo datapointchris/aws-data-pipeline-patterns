@@ -16,10 +16,14 @@ import sys
 import boto3
 import yaml
 
+# The names a table file fills in come from the shared/ modules that own them.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / 'shared'))
+from pipeline_event_logger import PIPELINE_EVENTS_TABLE
+
 
 def read_table_request(path: pathlib.Path, database: str, bucket: str) -> dict:
-    """Fill ${DATABASE} and ${BUCKET}, and leave ${event_date} and ${load_date} for Athena."""
-    text = string.Template(path.read_text()).safe_substitute(DATABASE=database, BUCKET=bucket)
+    """Fill ${DATABASE}, ${BUCKET} and ${PIPELINE_EVENTS_TABLE}, and leave ${event_date} and ${load_date} for Athena."""
+    text = string.Template(path.read_text()).safe_substitute(DATABASE=database, BUCKET=bucket, PIPELINE_EVENTS_TABLE=PIPELINE_EVENTS_TABLE)
     return yaml.safe_load(text)
 
 

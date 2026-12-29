@@ -30,12 +30,14 @@ PIPELINE_EVENTS_SCHEMA_VERSION = 1
 """Raised when a column of the pipeline_events table is renamed or changes type. Adding a column
 leaves it alone, because older objects read the new column as null."""
 
-PIPELINE_EVENTS_PREFIX = 'pipeline_events'
+PIPELINE_EVENTS_TABLE = 'pipeline_events'
+"""The table's Glue name, and the key prefix its objects sit under. apply_glue_tables.py fills it
+into schemas/pipeline_events.yaml, and the run-result email names the table by it."""
 
 
 def run_events_prefix(event_date: dt.date, run_id: str) -> str:
     """The key prefix holding one run's events of one day, which the logger writes and a reader lists."""
-    return f'{PIPELINE_EVENTS_PREFIX}/event_date={event_date.isoformat()}/{run_id}/'
+    return f'{PIPELINE_EVENTS_TABLE}/event_date={event_date.isoformat()}/{run_id}/'
 
 
 class PipelineEventLogger:

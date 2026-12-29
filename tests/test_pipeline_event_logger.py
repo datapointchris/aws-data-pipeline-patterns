@@ -1,5 +1,6 @@
 import json
 
+from pipeline_event_logger import PIPELINE_EVENTS_TABLE
 from pipeline_event_logger import PipelineEventLogger
 
 
@@ -25,7 +26,7 @@ def test_event_lands_in_its_run_partition_with_attributes_as_json(capsys):
     [request] = s3.objects
     event = json.loads(request['Body'])
     assert request['Bucket'] == 'bucket'
-    assert request['Key'] == f'pipeline_events/event_date={event["event_ts"][:10]}/run-1/{event["event_id"]}.json'
+    assert request['Key'] == f'{PIPELINE_EVENTS_TABLE}/event_date={event["event_ts"][:10]}/run-1/{event["event_id"]}.json'
     assert event['component_name'] == 'load-gz-csv-table'
     assert event['level'] == 'INFO'
     assert json.loads(event['attributes']) == {'rows': 1200, 'table': 'orders'}

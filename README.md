@@ -150,7 +150,8 @@ query without it reads every day since the range starts.
 Each table is one file: `schemas/<name>.yaml`. The file holds the request that Glue's
 `CreateTable` and `UpdateTable` calls take. Its columns, comments and storage read in one place.
 Glue receives exactly what the file says. `${DATABASE}` and `${BUCKET}` stand for the
-environment's values. Athena fills `${event_date}` and `${load_date}` at query time, so they stay
+environment's values. `${PIPELINE_EVENTS_TABLE}` is `PIPELINE_EVENTS_TABLE` in
+`shared/pipeline_event_logger.py`, the name the logger writes its objects under. Athena fills `${event_date}` and `${load_date}` at query time, so they stay
 as written.
 
 `apply_glue_tables.py` makes the catalog match the files:

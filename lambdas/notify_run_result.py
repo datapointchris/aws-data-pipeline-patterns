@@ -17,6 +17,7 @@ import os
 
 import boto3
 
+from pipeline_event_logger import PIPELINE_EVENTS_TABLE
 from pipeline_event_logger import PipelineEventLogger
 from pipeline_event_logger import run_events_prefix
 
@@ -83,7 +84,7 @@ def summarize_run(outcome: dict, events: list, region: str, database: str) -> st
 
     lines.append('Every event of the run, in Athena:')
     lines.append(
-        f'  SELECT * FROM {database}.pipeline_events'
+        f'  SELECT * FROM {database}.{PIPELINE_EVENTS_TABLE}'
         f" WHERE event_date >= '{outcome['started_date'].isoformat()}' AND run_id = '{outcome['run_id']}'"
         f' ORDER BY event_ts'
     )

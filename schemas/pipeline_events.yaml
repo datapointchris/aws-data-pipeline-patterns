@@ -12,12 +12,14 @@
 # null. Renaming or retyping one breaks the older objects, so that change also raises
 # PIPELINE_EVENTS_SCHEMA_VERSION in shared/pipeline_event_logger.py.
 #
-# apply_glue_tables.py fills ${DATABASE} and ${BUCKET}. Athena fills ${event_date} at query time.
+# apply_glue_tables.py fills ${DATABASE} and ${BUCKET}, and ${PIPELINE_EVENTS_TABLE} from
+# shared/pipeline_event_logger.py, which writes the objects under that prefix. Athena fills
+# ${event_date} at query time.
 # Retention and the storage fields after SerdeInfo are the values Glue stores by default, stated so the file matches Glue.
 
 DatabaseName: ${DATABASE}
 TableInput:
-  Name: pipeline_events
+  Name: ${PIPELINE_EVENTS_TABLE}
   Description: "Every event the pipeline's Lambdas, Glue jobs and containers logged, keyed by run_id."
   TableType: EXTERNAL_TABLE
   Retention: 0
@@ -35,7 +37,7 @@ TableInput:
       - {Name: attributes,         Type: string,    Comment: "The call's keyword arguments as a JSON object. Read one with json_extract_scalar(attributes, '$.rows')."}
       - {Name: exception_type,     Type: string,    Comment: "Set by pipeline_logger.exception: the exception's class name, such as ValueError."}
       - {Name: exception_location, Type: string,    Comment: "Set by pipeline_logger.exception: the raising line, as file.py:88 in function. The traceback is in CloudWatch."}
-    Location: s3://${BUCKET}/pipeline_events/
+    Location: s3://${BUCKET}/${PIPELINE_EVENTS_TABLE}/
     InputFormat: org.apache.hadoop.mapred.TextInputFormat
     OutputFormat: org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat
     SerdeInfo:
@@ -53,4 +55,4 @@ TableInput:
     projection.event_date.range: "2026-01-01,NOW"
     projection.event_date.interval: "1"
     projection.event_date.interval.unit: DAYS
-    storage.location.template: s3://${BUCKET}/pipeline_events/event_date=${event_date}/
+    storage.location.template: s3://${BUCKET}/${PIPELINE_EVENTS_TABLE}/event_date=${event_date}/
