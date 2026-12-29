@@ -18,12 +18,23 @@ import yaml
 
 # The names a table file fills in come from the shared/ modules that own them.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / 'shared'))
+from glue_table_location import SNAPSHOTS_TABLE_SUFFIX
 from pipeline_event_logger import PIPELINE_EVENTS_TABLE
 
 
 def read_table_request(path: pathlib.Path, database: str, bucket: str) -> dict:
-    """Fill ${DATABASE}, ${BUCKET} and ${PIPELINE_EVENTS_TABLE}, and leave ${event_date} and ${load_date} for Athena."""
-    text = string.Template(path.read_text()).safe_substitute(DATABASE=database, BUCKET=bucket, PIPELINE_EVENTS_TABLE=PIPELINE_EVENTS_TABLE)
+    """Fill the placeholders a table file names, and leave ${event_date} and ${load_date} for Athena.
+
+    ${SNAPSHOTS_TABLE} is the file's stem, such as orders_snapshots, and ${TABLE} is that stem
+    without its _snapshots suffix, such as orders. A vendor table's name is then its file's name alone.
+    """
+    text = string.Template(path.read_text()).safe_substitute(
+        DATABASE=database,
+        BUCKET=bucket,
+        PIPELINE_EVENTS_TABLE=PIPELINE_EVENTS_TABLE,
+        SNAPSHOTS_TABLE=path.stem,
+        TABLE=path.stem.removesuffix(SNAPSHOTS_TABLE_SUFFIX),
+    )
     return yaml.safe_load(text)
 
 

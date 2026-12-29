@@ -8,12 +8,14 @@
 # container both read them from the catalog and fail on any file whose header differs.
 # Every column is a string, so a value like N/A or a leading zero survives the load.
 #
-# apply_glue_tables.py fills ${DATABASE} and ${BUCKET}. Athena fills ${load_date} at query time.
+# apply_glue_tables.py fills ${DATABASE} and ${BUCKET}. It fills ${SNAPSHOTS_TABLE} and ${TABLE} from
+# this file's name, so the name is the one place the table is named. Athena fills ${load_date} at
+# query time.
 # Retention and the storage fields after SerdeInfo are the values Glue stores by default, stated so the file matches Glue.
 
 DatabaseName: ${DATABASE}
 TableInput:
-  Name: orders_snapshots
+  Name: ${SNAPSHOTS_TABLE}
   Description: "Every load of the vendor's orders, as delivered, one partition per load."
   TableType: EXTERNAL_TABLE
   Retention: 0
@@ -26,7 +28,7 @@ TableInput:
       - {Name: order_date,   Type: string}
       - {Name: status,       Type: string}
       - {Name: total_amount, Type: string}
-    Location: s3://${BUCKET}/vendor/orders/
+    Location: s3://${BUCKET}/vendor/${TABLE}/
     InputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat
     OutputFormat: org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat
     SerdeInfo:
@@ -44,4 +46,4 @@ TableInput:
     projection.load_date.range: "2026-01-01,NOW"
     projection.load_date.interval: "1"
     projection.load_date.interval.unit: DAYS
-    storage.location.template: s3://${BUCKET}/vendor/orders/load_date=${load_date}/
+    storage.location.template: s3://${BUCKET}/vendor/${TABLE}/load_date=${load_date}/

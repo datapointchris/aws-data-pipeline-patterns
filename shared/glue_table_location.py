@@ -17,9 +17,14 @@ PARTITION_PROJECTION_PARAMETERS = ('projection.', 'storage.location.template')
 """Parameters that describe the snapshots table's partitions. The current table has no partitions."""
 
 
+SNAPSHOTS_TABLE_SUFFIX = '_snapshots'
+"""Ends a snapshots table's name and its schemas/ file's stem. apply_glue_tables.py strips it from the
+stem to fill the vendor table's name into the file."""
+
+
 def snapshots_table_name(table: str) -> str:
     """The table holding every load of a vendor table, as schemas/<table>_snapshots.yaml names it."""
-    return f'{table}_snapshots'
+    return f'{table}{SNAPSHOTS_TABLE_SUFFIX}'
 
 
 def load_partition_location(snapshots_table: dict, load_date: str) -> str:
