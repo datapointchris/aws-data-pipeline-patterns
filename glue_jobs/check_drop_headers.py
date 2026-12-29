@@ -22,7 +22,8 @@ import boto3
 from awsglue.utils import getResolvedOptions
 
 from csv_header_catalog_comparison import header_problem
-from glue_table_location import snapshots_table_name
+from glue_table_location import read_snapshots_table
+from glue_table_location import snapshots_column_names
 from pipeline_event_logger import PipelineEventLogger
 
 HEADER_BYTES = 64 * 1024
@@ -30,11 +31,6 @@ HEADER_BYTES = 64 * 1024
 GZIP_WINDOW_BITS = 47
 """zlib reads a gzip wrapper, rather than a bare DEFLATE stream, when 32 is added to the window
 size. 15 is the largest window, and 15 + 32 is the documented idiom."""
-
-
-def catalog_columns(glue, database: str, table: str) -> list:
-    response = glue.get_table(DatabaseName=database, Name=table)
-    return [column['Name'] for column in response['Table']['StorageDescriptor']['Columns']]
 
 
 def read_header(s3, bucket: str, key: str) -> list:
@@ -69,7 +65,7 @@ def check_drop_headers(s3, glue, pipeline_logger: PipelineEventLogger, arguments
 
     bad_files = 0
     for table, keys in manifest['tables'].items():
-        expected = catalog_columns(glue, arguments['glue_database'], snapshots_table_name(table))
+        expected = snapshots_column_names(read_snapshots_table(glue, arguments['glue_database'], table))
         for key in keys:
             problem = header_problem(expected, read_header(s3, manifest['landing_bucket'], key))
             if problem is not None:

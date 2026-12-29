@@ -16,7 +16,7 @@ review and remove.
 ```text
 shared/                          modules every package takes whole. a new one is a new file here
   pipeline_event_logger.py       the logger. Python 3.9, because the Glue Python shell job imports it
-  glue_table_location.py         names <table>_snapshots, finds a load's folder, and points <table> at it. Python 3.9
+  glue_table_location.py         names and reads <table>_snapshots, finds a load's folder, and points <table> at it. Python 3.9
   csv_header_catalog_comparison.py  compares a file's header with the catalog, for the header check and the load. Python 3.9
   dataframe_catalog_check.py     compares a Spark DataFrame with its catalog table, for the two Spark jobs. Python 3.9
 lambdas/                         one handler per file. the durable one is bundled by its script

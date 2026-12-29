@@ -29,24 +29,12 @@ import boto3
 import polars as pl
 
 from csv_header_catalog_comparison import header_problem
-from glue_table_location import load_partition_location
-from glue_table_location import snapshots_table_name
+from glue_table_location import load_partition_bucket_and_prefix
+from glue_table_location import read_snapshots_table
+from glue_table_location import snapshots_column_names
 from pipeline_event_logger import PipelineEventLogger
 
 DECOMPRESS_CHUNK_BYTES = 16 * 1024 * 1024
-
-
-def catalog_table(glue, database: str, table: str, load_date: str) -> dict:
-    """Read the snapshots table's load_date folder and data columns, and check it is partitioned by load_date."""
-    snapshots_table = snapshots_table_name(table)
-    definition = glue.get_table(DatabaseName=database, Name=snapshots_table)['Table']
-    partition_keys = [key['Name'] for key in definition.get('PartitionKeys', [])]
-    if partition_keys != ['load_date']:
-        raise ValueError(f'{database}.{snapshots_table} is partitioned by {partition_keys}, and this job writes load_date partitions')
-    return {
-        'partition_location': load_partition_location(definition, load_date),
-        'columns': [column['Name'] for column in definition['StorageDescriptor']['Columns']],
-    }
 
 
 def decompress(gzip_path: pathlib.Path, csv_path: pathlib.Path) -> None:
@@ -100,7 +88,8 @@ def load_table(s3, glue, pipeline_logger: PipelineEventLogger) -> None:
     load_date = os.environ['LOAD_DATE']
     manifest = json.loads(s3.get_object(Bucket=os.environ['BUCKET'], Key=os.environ['MANIFEST_KEY'])['Body'].read())
     keys = manifest['tables'][table]
-    definition = catalog_table(glue, os.environ['GLUE_DATABASE'], table, load_date)
+    snapshots = read_snapshots_table(glue, os.environ['GLUE_DATABASE'], table)
+    columns = snapshots_column_names(snapshots)
     pipeline_logger.info('load started', table=table, load_date=load_date, files=len(keys))
 
     work_dir = pathlib.Path(tempfile.mkdtemp())
@@ -114,13 +103,13 @@ def load_table(s3, glue, pipeline_logger: PipelineEventLogger) -> None:
         s3.download_file(manifest['landing_bucket'], key, str(gzip_path))
         decompress(gzip_path, csv_path)
         gzip_path.unlink()
-        convert_csv_to_parquet(csv_path, parquet_path, definition['columns'])
+        convert_csv_to_parquet(csv_path, parquet_path, columns)
         csv_path.unlink()
         parquet_paths.append(parquet_path)
         pipeline_logger.debug('file converted', table=table, key=key, parquet_bytes=parquet_path.stat().st_size)
 
     rows = pl.scan_parquet(parquet_paths).select(pl.len()).collect().item()
-    bucket, _, partition_prefix = definition['partition_location'][len('s3://') :].partition('/')
+    bucket, partition_prefix = load_partition_bucket_and_prefix(snapshots, load_date)
     replace_partition(s3, bucket, partition_prefix, parquet_paths)
     pipeline_logger.info('table loaded', table=table, load_date=load_date, files=len(parquet_paths), rows=rows)
 

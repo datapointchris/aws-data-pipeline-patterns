@@ -10,15 +10,14 @@ import os
 
 import boto3
 
-from glue_table_location import load_partition_location
+from glue_table_location import load_partition_bucket_and_prefix
 from glue_table_location import point_current_table_at_load
-from glue_table_location import snapshots_table_name
+from glue_table_location import read_snapshots_table
 from pipeline_event_logger import PipelineEventLogger
 
 
 def partition_parquet_objects(s3, glue, database: str, table: str, load_date: str) -> list:
-    snapshots = glue.get_table(DatabaseName=database, Name=snapshots_table_name(table))['Table']
-    bucket, _, partition_prefix = load_partition_location(snapshots, load_date)[len('s3://') :].partition('/')
+    bucket, partition_prefix = load_partition_bucket_and_prefix(read_snapshots_table(glue, database, table), load_date)
     objects: list[dict] = []
     for page in s3.get_paginator('list_objects_v2').paginate(Bucket=bucket, Prefix=partition_prefix):
         objects.extend(item for item in page.get('Contents', []) if item['Key'].endswith('.parquet'))
