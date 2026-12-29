@@ -9,18 +9,16 @@ resource "aws_s3_object" "shared_module" {
   etag   = filemd5("${local.shared_modules_dir}/${each.value}")
 }
 
-# Keeps the logger's object in place. Without it, the plan deletes the old address while it
-# creates the new one at the same key, and the delete can land last.
+# Keep the logger's and the catalog check's objects in place. Without these, the plan deletes
+# each old address while it creates the new one at the same key, and the delete can land last.
 moved {
   from = aws_s3_object.pipeline_event_logger_module
   to   = aws_s3_object.shared_module["pipeline_event_logger.py"]
 }
 
-resource "aws_s3_object" "dataframe_catalog_check_module" {
-  bucket = var.artifact_bucket
-  key    = "${var.name_prefix}/dataframe_catalog_check.py"
-  source = "${path.module}/../glue_jobs/dataframe_catalog_check.py"
-  etag   = filemd5("${path.module}/../glue_jobs/dataframe_catalog_check.py")
+moved {
+  from = aws_s3_object.dataframe_catalog_check_module
+  to   = aws_s3_object.shared_module["dataframe_catalog_check.py"]
 }
 
 locals {

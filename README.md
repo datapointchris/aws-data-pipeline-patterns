@@ -15,8 +15,9 @@ shared/                          modules every Lambda, Glue job and the containe
   pipeline_event_logger.py       the logger every component imports
   glue_table_location.py         points a current table at the newest load of its snapshots table
   csv_header_catalog_comparison.py  the one header comparison, for the header check and the load
+  dataframe_catalog_check.py     the DataFrame-against-catalog check the Spark jobs run before trusting their data
 lambdas/                         one file per Lambda, plus the durable Lambda's bundle script
-glue_jobs/                       the Glue job scripts and the catalog check they share
+glue_jobs/                       the Glue job scripts
 containers/load_gz_csv_table/    the Polars load, its Dockerfile and requirements
 state_machines/                  the three state machines' definitions, templated by infra/
 schemas/                         one Glue table per file, in the shape of Glue's TableInput

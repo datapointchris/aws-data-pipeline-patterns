@@ -31,9 +31,7 @@ resource "aws_glue_job" "compute_scd2_load_stats" {
   }
 
   default_arguments = {
-    "--extra-py-files" = join(",", concat(local.shared_module_uris, [
-      "s3://${var.artifact_bucket}/${aws_s3_object.dataframe_catalog_check_module.key}",
-    ]))
+    "--extra-py-files"                   = join(",", local.shared_module_uris)
     "--stats_database"                   = aws_glue_catalog_database.pipeline.name
     "--stats_table"                      = "scd2_load_stats"
     "--pipeline_events_bucket"           = var.bucket
