@@ -28,4 +28,24 @@ locals {
   # and the EventBridge rule emails it. At the default drop_wait_hours of 12, this is 24 hours.
   load_budget_seconds  = 11 * 3600
   main_timeout_seconds = local.drop_wait_timeout_seconds + local.load_budget_seconds
+
+  # The one Retry policy every top-level Lambda task in the main and ingest state machines takes:
+  # the transient errors AWS names for a Lambda invoke, with jittered backoff. Retry takes no
+  # JSONata expression, so the .asl.json files carry none. Each state machine's Terraform merges
+  # this into every state whose Resource starts with lambda_invoke_resource_prefix.
+  lambda_invoke_resource_prefix = "arn:aws:states:::lambda:invoke"
+  lambda_invoke_retry = [
+    {
+      ErrorEquals = [
+        "Lambda.ServiceException",
+        "Lambda.AWSLambdaException",
+        "Lambda.SdkClientException",
+        "Lambda.TooManyRequestsException",
+      ]
+      IntervalSeconds = 2
+      MaxAttempts     = 6
+      BackoffRate     = 2
+      JitterStrategy  = "FULL"
+    },
+  ]
 }

@@ -1,5 +1,5 @@
 {
-  "Comment": "Wait for the vendor's drop, list its files into the run's manifest, and check every file's header against the catalog. The main state machine starts it, and the execution's input carries run_id, load_date, log_level and tables.",
+  "Comment": "Wait for the vendor's drop, list its files into the run's manifest, and check every file's header against the catalog. The main state machine starts it, and the execution's input carries run_id, load_date, log_level and tables. infra/state_machine_ingest.tf sets each Lambda task's Retry from lambda_invoke_retry in infra/locals.tf.",
   "QueryLanguage": "JSONata",
   "StartAt": "WaitForDropMarker",
   "States": {
@@ -18,15 +18,6 @@
         }
       },
       "TimeoutSeconds": "{% ${drop_wait_timeout_seconds} %}",
-      "Retry": [
-        {
-          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
-          "IntervalSeconds": 2,
-          "MaxAttempts": 6,
-          "BackoffRate": 2,
-          "JitterStrategy": "FULL"
-        }
-      ],
       "Next": "ListDropFiles"
     },
     "ListDropFiles": {
@@ -40,15 +31,6 @@
       "Assign": {
         "manifest_key": "{% $states.result.Payload.manifest_key %}"
       },
-      "Retry": [
-        {
-          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
-          "IntervalSeconds": 2,
-          "MaxAttempts": 6,
-          "BackoffRate": 2,
-          "JitterStrategy": "FULL"
-        }
-      ],
       "Next": "CheckDropHeaders"
     },
     "CheckDropHeaders": {

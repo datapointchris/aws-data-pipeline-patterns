@@ -35,7 +35,9 @@ tests/                           runs without AWS
 - Every component runs as the one role in `infra/iam_role.tf`. A new permission is a statement in
   its policy there.
 - Templated values in an `.asl.json` sit inside JSON strings, as `"{% ${name} %}"` or
-  `$split('${name}', ',')`. The file then stays valid JSON for the `check-json` hook.
+  `$split('${name}', ',')`. The file then stays valid JSON for the `check-json` hook. A field that
+  takes no expression, such as the top-level `TimeoutSeconds` or a Lambda task's `Retry`, is merged
+  in by the state machine's Terraform after `jsondecode`.
 
 ## Python versions
 

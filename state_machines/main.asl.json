@@ -1,5 +1,5 @@
 {
-  "Comment": "One vendor load, end to end. The execution's name is the run_id that every child execution, job and event carries. infra/state_machine_main.tf sets TimeoutSeconds from drop_wait_hours.",
+  "Comment": "One vendor load, end to end. The execution's name is the run_id that every child execution, job and event carries. infra/state_machine_main.tf sets TimeoutSeconds from drop_wait_hours, and each Lambda task's Retry from lambda_invoke_retry in infra/locals.tf.",
   "QueryLanguage": "JSONata",
   "StartAt": "RecordRunStart",
   "States": {
@@ -14,15 +14,6 @@
       "Assign": {
         "run": "{% $states.result.Payload %}"
       },
-      "Retry": [
-        {
-          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
-          "IntervalSeconds": 2,
-          "MaxAttempts": 6,
-          "BackoffRate": 2,
-          "JitterStrategy": "FULL"
-        }
-      ],
       "Next": "Ingest"
     },
     "Ingest": {
@@ -86,15 +77,6 @@
         "FunctionName": "${check_run_arn}",
         "Payload": "{% $run %}"
       },
-      "Retry": [
-        {
-          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
-          "IntervalSeconds": 2,
-          "MaxAttempts": 6,
-          "BackoffRate": 2,
-          "JitterStrategy": "FULL"
-        }
-      ],
       "Next": "NotifyRunResult"
     },
     "NotifyRunResult": {
@@ -110,15 +92,6 @@
           "started_ts": "{% $states.context.Execution.StartTime %}"
         }
       },
-      "Retry": [
-        {
-          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
-          "IntervalSeconds": 2,
-          "MaxAttempts": 6,
-          "BackoffRate": 2,
-          "JitterStrategy": "FULL"
-        }
-      ],
       "End": true
     }
   }
