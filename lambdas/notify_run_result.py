@@ -114,10 +114,10 @@ def handler(event: dict, context: object) -> None:
 
 
 def notify_run_result(s3, sns, pipeline_logger: PipelineEventLogger, outcome: dict) -> None:
-    if outcome['status'] == 'SUCCEEDED':
-        pipeline_logger.info('run succeeded')
-    else:
-        pipeline_logger.error('run did not succeed', status=outcome['status'], error=outcome['error'])
+    # One message for every outcome, so a query on it finds every run. status and the level say
+    # which outcome it was.
+    log_run_end = pipeline_logger.info if outcome['status'] == 'SUCCEEDED' else pipeline_logger.error
+    log_run_end('run ended', status=outcome['status'], error=outcome['error'])
 
     events = read_run_events(s3, os.environ['PIPELINE_EVENTS_BUCKET'], outcome['run_id'], outcome['started_date'])
     sns.publish(

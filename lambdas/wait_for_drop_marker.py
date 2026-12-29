@@ -51,11 +51,13 @@ def next_check(state: dict, attempt: int) -> WaitForConditionDecision:
 
 
 def return_task_token(stepfunctions, pipeline_logger: PipelineEventLogger, task_token: str, marker_key: str, marker_found: bool) -> None:
+    # One message for both outcomes, so a query on it finds every wait. marker_found and the
+    # level say which outcome it was.
+    log_wait_end = pipeline_logger.info if marker_found else pipeline_logger.error
+    log_wait_end('drop marker wait ended', marker_key=marker_key, marker_found=marker_found, waited_hours=os.environ['DROP_WAIT_HOURS'])
     if marker_found:
-        pipeline_logger.info('drop marker found', marker_key=marker_key)
         stepfunctions.send_task_success(taskToken=task_token, output=json.dumps({'drop_marker_key': marker_key}))
         return
-    pipeline_logger.error('drop marker never arrived', marker_key=marker_key, waited_hours=os.environ['DROP_WAIT_HOURS'])
     stepfunctions.send_task_failure(
         taskToken=task_token,
         error='DropMarkerMissing',
